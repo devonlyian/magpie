@@ -146,9 +146,11 @@ func cliBehindRoutes(mux *http.ServeMux) {
 	})
 }
 
-var cliBehindOnce = new(sync.Once) // a var so tests can ask again
-var cliBehindMu sync.Mutex         // the dismiss handler writes cliBehindVal while state() reads it on other goroutines
-var cliBehindVal string
+var (
+	cliBehindOnce = new(sync.Once) // a var so tests can ask again
+	cliBehindMu   sync.Mutex       // the dismiss handler writes cliBehindVal while state() reads it on other goroutines
+	cliBehindVal  string
+)
 
 // Version is the build's version string, shown in Settings.
 var Version = "dev"
@@ -451,9 +453,10 @@ func currentFX() fxJSON {
 // settingsJSON is the Settings page: the two choices plus the facts it shows.
 type settingsJSON struct {
 	settings.Settings
-	Version string `json:"version"`
-	Dir     string `json:"dir"`     // where magpie keeps its files, as shown
-	Gateway string `json:"gateway"` // the local endpoint
+	Version             string `json:"version"`
+	Dir                 string `json:"dir"`     // where magpie keeps its files, as shown
+	Gateway             string `json:"gateway"` // the local endpoint
+	PersonalReleaseRepo string `json:"personalReleaseRepo,omitempty"`
 	// Builtins are the built-in plugins: each one's switch, whether it
 	// runs and what of it is in use (builtins.go)
 	Builtins []builtinJSON `json:"builtins"`
@@ -904,6 +907,9 @@ func codexWindowUnder(st settings.Settings, model string) *codexRunWindow {
 
 func settingsState() settingsJSON {
 	s := settingsJSON{Settings: settings.Load(), Version: Version, Dir: tilde(settings.Dir()), Portable: settings.Portable() != "", Gateway: gateway.URL()}
+	if update.PersonalRelease() {
+		s.PersonalReleaseRepo = update.PersonalReleaseRepo
+	}
 	s.AddrEnv = os.Getenv("MAGPIE_ADDR")
 	s.NameEnv = settings.EnvName()
 	s.Log = tilde(applog.Current())

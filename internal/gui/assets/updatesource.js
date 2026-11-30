@@ -1,11 +1,25 @@
+window.renderUpdateChoices = function (channel, source, s, keep) {
+  const uc = ["stable", "daily"].includes(s.updateChannel) ? s.updateChannel : "every";
+  const ucSay = [t("Every version as soon as it is out"), t("One version a day, the newest that passed its tests, and urgent fixes at once. What's new lists every change since yours"), t("One version a week, out for three days first, and urgent fixes at once. What's new lists every change since yours")];
+  channel.classList.add("update-channel-row");
+  channel.querySelector(".who").append(el("div", "sub", ucSay[{ daily: 1, stable: 2 }[uc] | 0]));
+  channel.querySelector(".val").append(segsSay(segs([["every", t("Every version")], ["daily", t("Daily")], ["stable", t("Stable")]], uc,
+    (v) => savePrefs({ ...keep, updateChannel: v === "every" ? "" : v })), ucSay));
+
+  const btn = el("button", "sess-pick pref-pick");
+  Object.assign(btn, { type: "button", id: "updateSourcePick" });
+  menuOpener(btn);
+  source.querySelector(".val").append(btn);
+  updateSourcePick(btn, s, keep);
+};
+
 // Settings › About's Update source (RootSir and Sakugar_ on X): where an
 // update is read and downloaded from, one menu button as the language's is.
 // app.js imports this when the page is drawn, so it weighs nothing on the
 // core. "" is automatic; site never goes to GitHub, github never to
 // usemagpie.ai.
-window.updateSourcePick = function updateSourcePick(s, keep) {
+function updateSourcePick(b, s, keep) {
   const names = { "": "Automatic", site: "usemagpie.ai only", github: "GitHub only" };
-  const b = $("#updateSourcePick");
   const chosen = s.updateSource in names ? s.updateSource : "";
   b.dataset.value = chosen;
   b.setAttribute("aria-label", t("Update source"));
@@ -17,7 +31,7 @@ window.updateSourcePick = function updateSourcePick(s, keep) {
       if (v !== chosen) savePrefs({ ...keep, updateSource: v });
     }, "Update source", "sess-menu", "right");
   };
-};
+}
 
 // Settings' Download source, drawn here with Update source so it weighs
 // nothing on the core; it says what the source picked does
@@ -37,7 +51,7 @@ window.renderUpdateMirror = function (r, s) {
   val.replaceChildren();
   const sub = el("div", "sub");
   who.append(sub);
-  const m = s.updateMirror || "", from = s.updateSource;
+  const m = s.updateMirror || "", from = s.personalReleaseRepo ? "github" : s.updateSource;
   // as Update source says: site never asks GitHub, so no mirror is used
   sub.textContent = mirrorErr || (from === "site" ? t("Update source is usemagpie.ai only: updates never come from GitHub, so no mirror is used")
     : from === "github" ? (m ? t("Update source is GitHub only: updates come through this mirror, each checked against the release's signed checksums") : t("Update source is GitHub only: updates come from GitHub; a mirror can stand in for it where it is slow"))
