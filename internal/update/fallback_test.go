@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/yetone/magpie/internal/settings"
 )
 
 // fallbackWorld is a fake GitHub with a signed release and a feed host
@@ -47,6 +49,11 @@ type fallbackWorld struct {
 
 func newFallbackWorld(t *testing.T, version string) *fallbackWorld {
 	t.Helper()
+	return newFallbackWorldAt(t, "yetone/magpie-releases", "v", version)
+}
+
+func newFallbackWorldAt(t *testing.T, repo, prefix, version string) *fallbackWorld {
+	t.Helper()
 	w := &fallbackWorld{body: []byte("the new magpie"), asset: BinaryAsset()}
 	h := sha256.Sum256(w.body)
 	w.sums = hex.EncodeToString(h[:]) + "  " + w.asset + "\n" + strings.Repeat("ab", 32) + "  other-file\n"
@@ -56,8 +63,8 @@ func newFallbackWorld(t *testing.T, version string) *fallbackWorld {
 	t.Cleanup(func() { signingKey = old })
 	w.sig = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte("magpie release "+version+"\n"+w.sums)))
 
-	tag := "v" + version
-	dl := "/" + releaseRepo + "/releases/download/" + tag + "/"
+	tag := prefix + version
+	dl := "/" + repo + "/releases/download/" + tag + "/"
 	w.picks = map[string]string{}
 	w.srv = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if ch, ok := strings.CutPrefix(r.URL.Path, "/repos/"+channelsRepo+"/contents/"); ok {
@@ -87,7 +94,7 @@ func newFallbackWorld(t *testing.T, version string) *fallbackWorld {
 			latest = w.newest
 		}
 		switch r.URL.Path {
-		case "/repos/" + releaseRepo + "/releases":
+		case "/repos/" + repo + "/releases":
 			w.listHits.Add(1)
 			if w.limited {
 				http.Error(rw, "rate limit exceeded", 403)
@@ -99,12 +106,12 @@ func newFallbackWorld(t *testing.T, version string) *fallbackWorld {
 				return
 			}
 			json.NewEncoder(rw).Encode(w.notes[page-1])
-		case "/repos/" + releaseRepo + "/releases/latest", "/repos/" + releaseRepo + "/releases/tags/" + tag:
+		case "/repos/" + repo + "/releases/latest", "/repos/" + repo + "/releases/tags/" + tag:
 			w.apiHits.Add(1)
 			if strings.HasSuffix(r.URL.Path, "/latest") {
 				w.latestHits.Add(1)
 				if latest != tag {
-					fmt.Fprintf(rw, `{"tag_name":%q,"body":"the newest","html_url":"https://github.com/%s/releases/tag/%s","assets":[]}`, latest, releaseRepo, latest)
+					fmt.Fprintf(rw, `{"tag_name":%q,"body":"the newest","html_url":"https://github.com/%s/releases/tag/%s","assets":[]}`, latest, repo, latest)
 					return
 				}
 			}
@@ -113,10 +120,10 @@ func newFallbackWorld(t *testing.T, version string) *fallbackWorld {
 				return
 			}
 			fmt.Fprintf(rw, `{"tag_name":%q,"body":"notes here","html_url":"https://github.com/%s/releases/tag/%s","assets":[{"name":%q,"size":%d,"url":%q}]}`,
-				tag, releaseRepo, tag, w.asset, len(w.body), w.srv.URL+"/repos/"+releaseRepo+"/releases/assets/1")
-		case "/" + releaseRepo + "/releases/latest":
+				tag, repo, tag, w.asset, len(w.body), w.srv.URL+"/repos/"+repo+"/releases/assets/1")
+		case "/" + repo + "/releases/latest":
 			w.latestHits.Add(1)
-			http.Redirect(rw, r, "/"+releaseRepo+"/releases/tag/"+latest, http.StatusFound)
+			http.Redirect(rw, r, "/"+repo+"/releases/tag/"+latest, http.StatusFound)
 		case dl + "SHA256SUMS":
 			rw.Write([]byte(w.sums))
 		case dl + "SHA256SUMS.sig":
@@ -261,5 +268,59 @@ func TestFeedFilesGetTheirGitHubAddress(t *testing.T) {
 	}
 	if rel.Assets["b"].GitHub != "" || rel.Assets["c"].GitHub != "https://github.com/keep" {
 		t.Fatalf("b, c: %+v %+v", rel.Assets["b"], rel.Assets["c"])
+	}
+}
+
+func TestKoreanReleaseTrust(t *testing.T) {
+	const version = "1.0.0"
+	const page = "https://github.com/devonlyian/magpie/releases/tag/ko-v1.0.0"
+	upstreamKey := signingKey
+	w := newFallbackWorldAt(t, "devonlyian/magpie", "ko-v", version)
+	personalReleaseKey, signingKey = signingKey, upstreamKey
+	t.Cleanup(func() { personalReleaseKey = "" })
+	t.Setenv("MAGPIE_UPDATE_FEED", siteFeed+"?override")
+	stableFor(t, settings.UpdateStable)
+	sourceFor(t, settings.UpdateSourceSite)
+
+	ctx := context.Background()
+	rel, err := LatestIn(ctx, "ko")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel.Version != version || rel.URL != page || ReleasePage(version) != page {
+		t.Fatalf("release = %s at %s, release page = %s", rel.Version, rel.URL, ReleasePage(version))
+	}
+	a := rel.Assets[w.asset]
+	exe := filepath.Join(t.TempDir(), "magpie")
+	if a.attest {
+		t.Fatal("the fork's asset requires an upstream attestation")
+	}
+	staged, err := stageBinaryFor(ctx, a, exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(staged); string(b) != string(w.body) {
+		t.Fatalf("staged %q", b)
+	}
+	w.body = []byte("modified magpie")
+	if _, err := stageBinaryFor(ctx, a, exe); err == nil {
+		t.Fatal("accepted a modified download")
+	}
+
+	validSig := w.sig
+	w.sig = ""
+	if _, err := Latest(ctx); err == nil {
+		t.Fatal("accepted an unsigned release")
+	}
+	w.sig = validSig
+	key := personalReleaseKey
+	personalReleaseKey = upstreamKey
+	if _, err := Latest(ctx); err == nil {
+		t.Fatal("accepted a release signed by another key")
+	}
+	personalReleaseKey = key
+	w.newest = "v1.0.0"
+	if _, err := Latest(ctx); err == nil || !strings.Contains(err.Error(), `tag "v1.0.0" is no version`) {
+		t.Fatalf("expected an error for the upstream tag format, got %v", err)
 	}
 }

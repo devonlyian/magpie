@@ -60,6 +60,15 @@ These pages keep no app language preference of their own.
 
 ## Constraints and failure behavior
 
+### Korean macOS releases
+
+The [Korean macOS packager](../../build/darwin/release-ko.sh) embeds a
+release public key and preserves the [profile launcher](../../build/darwin/magpie-ko).
+[`internal/update`](../../internal/update/source.go) reads the fork's
+`ko-v` releases and requires a version-bound signature from that key.
+The update verifies the app archive's signed checksum and the bundle's
+ad-hoc code signature before the normal macOS installation and handoff.
+
 ### Download source field keeps its row in place
 
 `renderUpdateMirror` in [`updatesource.js`](../../internal/gui/assets/updatesource.js)

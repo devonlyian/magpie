@@ -42,7 +42,11 @@ var notesFeed = Site + "/api/notes"
 // ReleasePage is version's page on GitHub, where its notes are when the
 // site can't give them (#661).
 func ReleasePage(version string) string {
-	return "https://github.com/yetone/magpie-releases/releases/tag/v" + strings.TrimPrefix(strings.TrimSpace(version), "v")
+	prefix := "v"
+	if PersonalRelease() {
+		prefix = personalTagPrefix
+	}
+	return "https://github.com/" + githubReleaseRepo() + "/releases/tag/" + prefix + strings.TrimPrefix(strings.TrimSpace(version), "v")
 }
 
 // NotesBetween asks the site for the notes of every release after after
@@ -89,7 +93,7 @@ func NotesBack(ctx context.Context, upto string, n int, lang string) ([]Note, er
 // GitHub's (githubNotes) when the site's fails on Automatic; on Settings'
 // GitHub only, GitHub's, and the site isn't asked.
 func askNotes(ctx context.Context, q url.Values, lang string) ([]Note, error) {
-	if os.Getenv("MAGPIE_NOTES_FEED") == "" && Source() == settings.UpdateSourceGitHub {
+	if PersonalRelease() || os.Getenv("MAGPIE_NOTES_FEED") == "" && Source() == settings.UpdateSourceGitHub {
 		return githubNotes(ctx, q, lang)
 	}
 	notes, err := siteNotes(ctx, q, lang)
@@ -157,7 +161,7 @@ func githubNotes(ctx context.Context, q url.Values, lang string) ([]Note, error)
 	}
 	out := []Note{}
 	for page := 1; page <= notesPages; page++ {
-		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases?per_page=100&page=%d", githubAPI, releaseRepo, page), nil)
+		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases?per_page=100&page=%d", githubAPI, githubReleaseRepo(), page), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -171,7 +175,7 @@ func githubNotes(ctx context.Context, q url.Values, lang string) ([]Note, error)
 		}
 		done := len(list) < 100
 		for _, r := range list {
-			v := strings.TrimPrefix(strings.TrimSpace(r.Tag), "v")
+			v := releaseVersion(strings.TrimSpace(r.Tag))
 			if r.Draft || parse(v) == nil || (upto != "" && Newer(v, upto)) {
 				continue
 			}
@@ -282,6 +286,9 @@ func MostNotes() int {
 // "The Daily channel"); a release is urgent when a line of its notes
 // starts with "**Urgent release:**".
 func Channel() string {
+	if PersonalRelease() {
+		return ""
+	}
 	switch c := settings.Shared().UpdateChannel; c {
 	case settings.UpdateStable, settings.UpdateDaily:
 		return c
