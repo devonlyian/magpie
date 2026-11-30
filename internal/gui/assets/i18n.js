@@ -23908,7 +23908,7 @@ const I18N = {
     "This browser can't find this font": "이 브라우저에서 해당 글꼴을 찾을 수 없습니다.",
     "Couldn't read installed fonts": "설치된 글꼴 목록을 불러오지 못했습니다.",
     "Font unavailable; using system default": "선택한 글꼴을 사용할 수 없어 시스템 기본 글꼴을 사용합니다.",
-    "Aa 0123 · 中文": "Aa 0123 · 中文",
+    "Aa 0123 · 中文": "Aa 0123 · 한글",
     "Repository": "저장소",
     "Branch": "브랜치",
     "GitHub sync": "GitHub 동기화",

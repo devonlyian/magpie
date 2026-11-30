@@ -7166,10 +7166,6 @@ function highlight(code, lang) {
 // full in their tooltip; a group's are what its members all have, and the
 // tooltip names its models.
 const IMAGE_GLYPH = "M2.5 3.5h11v9h-11zM2.5 10.5l3.25-3.25 3 3 2-2 2.75 2.75M10.25 6.75a.75.75 0 1 0 0-.01";
-function effortSpan(levels) {
-  const say = levels.map((l) => t(l));
-  return say.length > 2 ? `${say[0]}–${say[say.length - 1]}` : say.join(" / ");
-}
 function modelInfo(m) {
   const box = el("span", "minfo");
   const lines = [];
@@ -7177,12 +7173,12 @@ function modelInfo(m) {
   // a decision model answers a routing group's questions, it doesn't reason
   if (decideEntry(m)) lines.push(t("Decision model: routing groups ask it, agents never see it"));
   else if (levels.length) {
-    box.append(el("span", "badge mi-effort", effortSpan(levels)));
+    const labels = locale === "ko" ? levels : levels.map((l) => t(l));
+    const span = labels.length > 2 ? `${labels[0]}–${labels.at(-1)}` : labels.join(" / ");
+    box.append(el("span", "badge mi-effort", span));
     // a group's levels are not its own: they are the ones every model in it
     // has, as its images are whichever member's and its window the largest's
-    lines.push(m.group
-      ? t("Reasoning: {levels} (the levels every model in it has)", { levels: levels.map((l) => t(l)).join(", ") })
-      : t("Reasoning: {levels}", { levels: levels.map((l) => t(l)).join(", ") }));
+    lines.push(t(m.group ? "Reasoning: {levels} (the levels every model in it has)" : "Reasoning: {levels}", { levels: labels.join(", ") }));
   } else lines.push(t("Reasoning levels: none known"));
   // nothing read of its images either way: magpie counts it text-only for a
   // describer (gateway.blindTo), which is not the same as its list saying so,

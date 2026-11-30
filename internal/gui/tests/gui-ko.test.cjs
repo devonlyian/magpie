@@ -35,7 +35,13 @@ function serve(settings, posted = []) {
       return json(settings);
     }
     if (url.pathname === "/api/gateway/trace") return json({ mine: true, seq: 0, totals: {}, routes: [] });
-    if (url.pathname === "/api/providers") return json({ providers: [], presets: [], excluded: [], gateway: { running: true, window: true } });
+    if (url.pathname === "/api/providers") return json({
+      providers: [{ id: "fixture", name: "Fixture", icon: "generic", agents: [], models: [
+        { id: "range", name: "Range", on: true, efforts: ["low", "medium", "ultra"] },
+        { id: "pair", name: "Pair", on: true, efforts: ["low", "high"] },
+      ] }],
+      presets: [], excluded: [], gateway: { running: true, window: true, mine: true, url: "http://127.0.0.1:3999", models: 2, calls: [], groups: [] },
+    });
     if (url.pathname === "/api/plugins") return json({ plugins: [] });
     if (url.pathname === "/api/usage/quotas") return json([]);
     if (url.pathname === "/api/usage/requests") {
@@ -105,6 +111,16 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     assert.equal(await failure.textContent(), "40%");
   });
 
+  test(`${name}: Korean model badges keep English reasoning levels`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const { page } = await open(browser, "ko-KR", { lang: "ko", theme: "light" }, "?view=gateway");
+    const badges = page.locator("#gwModels .mi-effort");
+    await badges.first().waitFor();
+    assert.deepEqual(await badges.allTextContents(), ["low–ultra", "low / high"]);
+    assert.match(await page.locator("#gwModels .minfo").first().getAttribute("title"), /^추론 수준: low, medium, ultra\n/);
+  });
+
   test(`${name}: the Korean menu choice saves, reloads and relabels accessible names`, async (t) => {
     const browser = await engine.launch();
     t.after(() => browser.close());
@@ -126,6 +142,9 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     await page.waitForFunction(() => document.documentElement.lang === "ko-KR");
     assert.deepEqual(posted, ["ko"]);
     assert.deepEqual(await ariaNames(page), ["주 탐색", "세션 터미널"]);
+    const previews = page.locator("#uiFontRow .font-preview, #codeFontRow .font-preview");
+    await page.waitForFunction(() => [...document.querySelectorAll(".font-preview")].every((el) => el.textContent === "Aa 0123 · 한글"));
+    assert.deepEqual(await previews.allTextContents(), ["Aa 0123 · 한글", "Aa 0123 · 한글"]);
 
     await page.reload();
     await settingsDrawn(page);
@@ -134,6 +153,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     assert.equal(await page.locator("#setTab-general").textContent(), "일반");
     assert.equal(await pick.getAttribute("aria-label"), "언어");
     assert.equal(await pick.innerText(), "한국어");
+    assert.deepEqual(await previews.allTextContents(), ["Aa 0123 · 한글", "Aa 0123 · 한글"]);
 
     await pick.press("Enter");
     await items.filter({ hasText: "English" }).press("Enter");
