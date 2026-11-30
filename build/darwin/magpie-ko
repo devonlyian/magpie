@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+profile="${MAGPIE_KO_PROFILE:-$HOME/Library/Application Support/Magpie Korean}"
+mode_file="$profile/runtime-mode"
+mode=isolated
+if [[ -e $mode_file || -L $mode_file ]]; then
+  [[ -f $mode_file && -r $mode_file ]] || { echo "Cannot read runtime mode: $mode_file" >&2; exit 1; }
+  mode=
+  for candidate in isolated production; do
+    for ending in '' $'\n' $'\r' $'\r\n'; do
+      if cmp -s "$mode_file" <(printf '%s%s' "$candidate" "$ending"); then
+        mode=$candidate
+        break 2
+      else
+        status=$?
+        if (( status != 1 )); then echo "Cannot read runtime mode: $mode_file" >&2; exit 1; fi
+      fi
+    done
+  done
+  [[ -n $mode ]] || { echo "Invalid runtime mode: $mode_file" >&2; exit 1; }
+fi
+mkdir -p "$profile/home/.config/magpie" "$profile/logs"
+chmod 700 "$profile" "$profile/home" "$profile/home/.config" "$profile/home/.config/magpie"
+settings="$profile/home/.config/magpie/settings.json"
+if [[ ! -e $settings ]]; then
+  (umask 077; printf '%s\n' '{"lang":"ko","noAutoUpdate":true,"noAutoDownload":true,"autoRestart":false,"noAccountDiscovery":true}' > "$settings")
+fi
+export XDG_CONFIG_HOME="$profile/home/.config" XDG_CACHE_HOME="$profile/home/.cache"
+export XDG_DATA_HOME="$profile/home/.local/share" XDG_STATE_HOME="$profile/home/.local/state"
+if [[ $mode == isolated ]]; then
+  export HOME="$profile/home"
+  export MAGPIE_NO_ACCOUNTS=1
+else
+  unset MAGPIE_NO_ACCOUNTS
+fi
+export CODEX_HOME="$HOME/.codex" CLAUDE_CONFIG_DIR="$HOME/.claude"
+export MAGPIE_ADDR=127.0.0.1:3425
+if (( $# == 0 )); then set -- app; fi
+exec "$(dirname "$0")/magpie" "$@"

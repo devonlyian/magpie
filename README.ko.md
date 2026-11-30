@@ -78,6 +78,34 @@ magpie tui                                      # the whole thing, in a terminal
 
 magpie는 Claude Code와 Codex의 파일, 키체인 등 에이전트의 로그인 정보를 읽어 로그인된 구독을 찾습니다. 읽지 않도록 하려면 설정 → 개인정보 보호 → *구독 계정*을 끄거나 `magpie accounts discovery off`를 실행하세요(`on`으로 다시 켤 수 있습니다). `MAGPIE_NO_ACCOUNTS=1`을 지정하면 저장된 설정을 바꾸지 않고 한 번의 실행에만 계정 검색을 끕니다. API 키를 쓰는 공급자는 이 설정과 관계없이 사용할 수 있습니다.
 
+## 한국어 macOS 앱 릴리스
+
+한국어 앱은 [devonlyian/magpie의 GitHub Releases](https://github.com/devonlyian/magpie/releases)에서 `ko-v` 태그의 최신 버전을 확인합니다. 설정 → 정보에서 업데이트를 확인하고, 다운로드가 끝나면 재시작하여 설치합니다. 앱에 내장된 Ed25519 공개 키로 릴리스 서명을 확인한 뒤 ZIP의 SHA-256과 macOS 코드 서명을 검사합니다.
+
+### 릴리스 만들기
+
+macOS에서 Xcode Command Line Tools, `go.mod`에 지정된 Go 버전, OpenSSL 3, GitHub CLI를 사용합니다. 최초 한 번은 체크아웃 밖에 Ed25519 개인 키를 만들고 파일 권한을 `0600`으로 제한합니다. 이후 릴리스에도 같은 키를 사용해야 기존 앱이 업데이트할 수 있습니다.
+
+```sh
+key_dir="$HOME/Library/Application Support/Magpie Korean Release"
+key="$key_dir/signing-key.pem"
+mkdir -m 700 "$key_dir"
+(umask 077; set -o noclobber; openssl genpkey -algorithm ED25519 > "$key")
+```
+
+별도 체크아웃에서 배포할 커밋을 빌드합니다. 아래 `key`에는 보관 중인 개인 키 경로를, `commit`에는 포크에 푸시된 빌드 커밋을 지정합니다. `out`은 아직 존재하지 않는 디렉터리여야 합니다.
+
+```sh
+version=1.0.0
+out="/tmp/magpie-ko-$version"
+bash build/darwin/release-ko.sh "$version" "$key" "$out"
+gh release create "ko-v$version" "$out"/magpie-darwin-*.zip \
+  "$out/SHA256SUMS" "$out/SHA256SUMS.sig" \
+  --repo devonlyian/magpie --target "$commit" --latest --notes-file "$notes"
+```
+
+`notes`는 공개할 릴리스 노트 파일입니다. 올리는 파일은 앱 ZIP, 체크섬, 체크섬 서명입니다. 개인 키는 맥에 보관합니다.
+
 ## 지원하는 에이전트
 
 <table>

@@ -150,7 +150,7 @@ func noteRemoteUpdate(id, from string, out RemoteUpdate, now time.Time) {
 // isn't a release, nor while automatic updates are off here: the user
 // keeps this magpie where it is, and its remotes with it.
 func UpdateRemotes(ctx context.Context, version string) {
-	if !update.Released(version) {
+	if update.PersonalRelease() || !update.Released(version) {
 		return
 	}
 	if s, err := settings.LoadChecked(); err != nil || s.NoAutoUpdate {

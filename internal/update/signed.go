@@ -44,7 +44,11 @@ type Signed struct {
 // MAGPIE_UPDATE_FEED, which points updates at a server of one's own for
 // testing, lifts the requirement (that server can't sign with our key); a
 // signature it does give is still checked.
+// Korean releases always require a signature from their own key.
 func signedRequired(version string) bool {
+	if PersonalRelease() {
+		return true
+	}
 	if os.Getenv("MAGPIE_UPDATE_FEED") != "" {
 		return false
 	}
@@ -62,7 +66,11 @@ func (rel *Release) verify() error {
 		}
 		return nil
 	}
-	pub, err := base64.StdEncoding.DecodeString(signingKey)
+	key := signingKey
+	if PersonalRelease() {
+		key = personalReleaseKey
+	}
+	pub, err := base64.StdEncoding.DecodeString(key)
 	if err != nil || len(pub) != ed25519.PublicKeySize {
 		return errors.New("update signing key is not valid")
 	}
@@ -95,7 +103,7 @@ func (rel *Release) verify() error {
 			return fmt.Errorf("release %s: the feed's checksum for %s is not the signed one; not installed", rel.Version, name)
 		}
 		a.SHA256 = want
-		a.attest = !Newer(firstAttested, rel.Version)
+		a.attest = !PersonalRelease() && !Newer(firstAttested, rel.Version)
 		rel.Assets[name] = a
 	}
 	return nil

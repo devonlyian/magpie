@@ -68,14 +68,14 @@ func fallsBack(ctx context.Context) bool {
 // try at the feed: Settings' GitHub only, on the default feed, on every
 // channel (Stable's and Daily's pick read from GitHub too).
 func githubOnly() bool {
-	return Feed() == siteFeed && Source() == settings.UpdateSourceGitHub
+	return PersonalRelease() || Feed() == siteFeed && Source() == settings.UpdateSourceGitHub
 }
 
 // githubLatest is channel's release as GitHub gives it, verified: the
 // newest on every version (""), the pick GitHub keeps on Stable or Daily.
 func githubLatest(ctx context.Context, lang, channel string) (*Release, error) {
 	want := ""
-	if channel != "" {
+	if channel != "" && !PersonalRelease() {
 		v, err := githubPick(ctx, channel)
 		if err != nil {
 			return nil, err
@@ -86,7 +86,11 @@ func githubLatest(ctx context.Context, lang, channel string) (*Release, error) {
 	if err != nil {
 		return nil, err
 	}
-	base := fmt.Sprintf("%s/%s/releases/download/%s/", githubWeb, releaseRepo, tag)
+	version := releaseVersion(tag)
+	if parse(version) == nil {
+		return nil, fmt.Errorf("GitHub's release tag %q is no version", tag)
+	}
+	base := fmt.Sprintf("%s/%s/releases/download/%s/", githubWeb, githubReleaseRepo(), tag)
 	sums, err := githubFile(ctx, base+"SHA256SUMS", files["SHA256SUMS"].api)
 	if err != nil {
 		return nil, err
@@ -96,14 +100,11 @@ func githubLatest(ctx context.Context, lang, channel string) (*Release, error) {
 		return nil, fmt.Errorf("%s has no signature: %w", tag, err)
 	}
 	rel := &Release{
-		Version: strings.TrimPrefix(tag, "v"),
+		Version: version,
 		Notes:   InLang(notes, lang),
 		URL:     page,
 		Assets:  map[string]Asset{},
 		Signed:  &Signed{Sums: sums, Sig: strings.TrimSpace(sig)},
-	}
-	if parse(rel.Version) == nil {
-		return nil, fmt.Errorf("GitHub's release tag %q is no version", tag)
 	}
 	// the names come from the signed list; verify() drops any other and
 	// gives each file its hash
@@ -161,11 +162,12 @@ func githubPick(ctx context.Context, channel string) (string, error) {
 // newest comes from the release page's redirect, the tag alone.
 func githubTag(ctx context.Context, want string) (tag, notes, page string, files map[string]ghFile, err error) {
 	files = map[string]ghFile{}
+	repo := githubReleaseRepo()
 	which := "latest"
 	if want != "" {
 		which = "tags/" + url.PathEscape(want)
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases/%s", githubAPI, releaseRepo, which), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases/%s", githubAPI, repo, which), nil)
 	if err != nil {
 		return
 	}
@@ -199,12 +201,12 @@ func githubTag(ctx context.Context, want string) (tag, notes, page string, files
 	if want != "" {
 		// the tag is known: its files are fetched by their github.com
 		// address, and their names come from the signed list
-		return want, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, releaseRepo, want), files, nil
+		return want, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, repo, want), files, nil
 	}
 	// the release page: /releases/latest redirects to /releases/tag/<tag>
 	c := *client
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	pr, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/%s/releases/latest", githubWeb, releaseRepo), nil)
+	pr, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/%s/releases/latest", githubWeb, repo), nil)
 	if err != nil {
 		return
 	}
@@ -228,7 +230,7 @@ func githubTag(ctx context.Context, want string) (tag, notes, page string, files
 		}
 		return
 	}
-	return tag, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, releaseRepo, tag), files, nil
+	return tag, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, repo, tag), files, nil
 }
 
 // githubFile reads a small release file from its github.com address (the

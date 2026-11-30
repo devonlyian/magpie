@@ -46,6 +46,9 @@ func Host() string {
 
 // Off reports whether the user said not to send it.
 func Off() bool {
+	if update.PersonalRelease() {
+		return true
+	}
 	for _, k := range []string{"DO_NOT_TRACK", "MAGPIE_NO_STATS"} {
 		if v := os.Getenv(k); v != "" && v != "0" && v != "false" {
 			return true
