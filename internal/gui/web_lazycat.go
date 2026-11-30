@@ -82,23 +82,35 @@ func lazyCatSignIn(r *http.Request) (why, short string) {
 	// docs don't give its address, so this can't name it; but a peer on a
 	// public address is never it, whatever headers it sends.
 	if !boxPeer(r.RemoteAddr) {
-		return "This request didn't come from the box's network, so the headers it carries (X-HC-*) are the caller's own, not the box's ingress's.", "peer " + r.RemoteAddr + " is not on the box's network"
+		return webRejection(r,
+			"This request didn't come from the box's network, so the headers it carries (X-HC-*) are the caller's own, not the box's ingress's.",
+			"이 요청은 LazyCat 기기의 네트워크에서 오지 않았습니다. 요청의 X-HC-* 헤더는 LazyCat 인그레스가 제공한 값이 아닌 호출자가 보낸 값입니다."), "peer " + r.RemoteAddr + " is not on the box's network"
 	}
 	for _, k := range []string{"X-HC-User-ID", "X-HC-User-Role", "X-HC-Source"} {
 		if n := len(r.Header.Values(k)); n > 1 {
-			return fmt.Sprintf("This request names %s %d times, and the box's ingress names it once, in place of what the caller sent: it didn't come through the box's sign-in alone.", k, n), fmt.Sprintf("%s sent %d times", k, n)
+			return webRejection(r,
+				"This request names %s %d times, and the box's ingress names it once, in place of what the caller sent: it didn't come through the box's sign-in alone.",
+				"이 요청에는 %s 헤더가 %d번 들어 있습니다. LazyCat 인그레스는 호출자가 보낸 값을 한 번만 설정하므로 이 요청을 LazyCat 로그인으로 확인할 수 없습니다.", k, n), fmt.Sprintf("%s sent %d times", k, n)
 		}
 	}
 	user, role, from := r.Header.Get("X-HC-User-ID"), r.Header.Get("X-HC-User-Role"), r.Header.Get("X-HC-Source")
 	switch {
 	case user == "":
-		return "The LazyCat box sent no signed-in account with this request, so it came past the box's sign-in: through a port the app publishes (a TCP ingress, the box's LAN port forwarding), or a path its manifest leaves public (public_path). Open magpie at " + gateway.LazyCatURL() + ", signed in to the box.", "no box account sent"
+		return webRejection(r,
+			"The LazyCat box sent no signed-in account with this request, so it came past the box's sign-in: through a port the app publishes (a TCP ingress, the box's LAN port forwarding), or a path its manifest leaves public (public_path). Open magpie at %s, signed in to the box.",
+			"이 요청에 LazyCat 로그인 계정이 없습니다. 앱에서 공개한 포트(TCP 인그레스 또는 LazyCat의 LAN 포트 포워딩)나 매니페스트의 공개 경로(public_path)를 통해 접속한 경우입니다. LazyCat에 로그인한 뒤 이 주소에서 magpie를 여세요. %s", gateway.LazyCatURL()), "no box account sent"
 	case role != "ADMIN":
-		return fmt.Sprintf("The box account %q isn't one of the box's administrators (its role is %q), and magpie's settings and keys are theirs. An administrator can give it a gateway key for its agents.", user, role), fmt.Sprintf("box account %q is %q", user, role)
+		return webRejection(r,
+			"The box account %q isn't one of the box's administrators (its role is %q), and magpie's settings and keys are theirs. An administrator can give it a gateway key for its agents.",
+			"LazyCat 계정 %q(역할: %q)에는 관리자 권한이 없습니다. magpie 설정과 키는 관리자만 열 수 있습니다. 에이전트에 사용할 게이트웨이 키를 관리자에게 요청하세요.", user, role), fmt.Sprintf("box account %q is %q", user, role)
 	case from == "":
-		return "The box didn't say what sent this request (X-HC-Source): magpie's settings open in a person's browser (client) alone.", "no X-HC-Source sent"
+		return webRejection(r,
+			"The box didn't say what sent this request (X-HC-Source): magpie's settings open in a person's browser (client) alone.",
+			"LazyCat에서 요청 출처(X-HC-Source)를 지정하지 않았습니다. magpie 설정은 사용자의 브라우저(client)에서만 열 수 있습니다."), "no X-HC-Source sent"
 	case from != "client":
-		return fmt.Sprintf("The box says %q sent this request, not a person's browser (client): magpie's settings open in a browser alone.", from), fmt.Sprintf("sent by %q", from)
+		return webRejection(r,
+			"The box says %q sent this request, not a person's browser (client): magpie's settings open in a browser alone.",
+			"LazyCat에서 보고한 요청 출처는 %q입니다. magpie 설정은 사용자의 브라우저(client)에서만 열 수 있습니다.", from), fmt.Sprintf("sent by %q", from)
 	}
 	return boxFetched(r)
 }
@@ -123,11 +135,17 @@ func boxFetched(r *http.Request) (why, short string) {
 		if r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			return "", ""
 		}
-		return "Another page asked for this (Sec-Fetch-Site " + site + "), and the box's sign-in opens magpie in a tab of its own: never in another page's frame, or for its scripts and requests.", "asked by another page (" + site + ")"
+		return webRejection(r,
+			"Another page asked for this (Sec-Fetch-Site %s), and the box's sign-in opens magpie in a tab of its own: never in another page's frame, or for its scripts and requests.",
+			"다른 페이지에서 이 요청을 보냈습니다(Sec-Fetch-Site %s). LazyCat 로그인으로 magpie를 사용하려면 독립된 탭에서 여세요. 다른 페이지의 프레임, 스크립트, 요청에서는 사용할 수 없습니다.", site), "asked by another page (" + site + ")"
 	case "":
-		return "This browser didn't say where the request came from (Sec-Fetch-Site), and the box's sign-in is taken from a browser that does, so that another page can't use it. Open magpie in a current browser, or with the link that carries the key, in the app's log.", "no Sec-Fetch-Site sent"
+		return webRejection(r,
+			"This browser didn't say where the request came from (Sec-Fetch-Site), and the box's sign-in is taken from a browser that does, so that another page can't use it. Open magpie in a current browser, or with the link that carries the key, in the app's log.",
+			"브라우저에서 요청 출처(Sec-Fetch-Site)를 보내지 않았습니다. 다른 페이지에서 로그인을 이용하지 못하도록 LazyCat 로그인에는 이 정보가 필요합니다. 최신 브라우저에서 magpie를 열거나 앱의 로그에 있는 키 포함 링크를 사용하세요."), "no Sec-Fetch-Site sent"
 	default:
-		return fmt.Sprintf("This browser says the request came from %q (Sec-Fetch-Site), which the box's sign-in doesn't take.", site), fmt.Sprintf("Sec-Fetch-Site %q", site)
+		return webRejection(r,
+			"This browser says the request came from %q (Sec-Fetch-Site), which the box's sign-in doesn't take.",
+			"브라우저가 보낸 요청 출처(Sec-Fetch-Site) %q: LazyCat 로그인에서 지원하지 않는 값입니다.", site), fmt.Sprintf("Sec-Fetch-Site %q", site)
 	}
 }
 

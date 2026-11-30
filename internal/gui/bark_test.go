@@ -204,6 +204,14 @@ func TestBarkDailyText(t *testing.T) {
 	if !strings.Contains(body, "今天还没有请求") || !strings.Contains(body, "另有 2 项") || strings.Count(body, "\n· ") != barkNearMax {
 		t.Errorf("zh: %q", body)
 	}
+	title, body = barkDailyText("ko", usage.Totals{Calls: 12, Cost: 3.5}, "usd", 0, near, 0, false, now)
+	if title != "magpie · 오늘" || !strings.Contains(body, "오늘 약 $3.50 사용 · 요청 12건") || !strings.Contains(body, "…외 2개") {
+		t.Errorf("ko: %q %q", title, body)
+	}
+	_, body = barkTestText("ko", "Telegram")
+	if body != "Telegram 연결이 완료되었습니다. 알림과 일일 요약을 여기서 받습니다." {
+		t.Errorf("ko test push: %q", body)
+	}
 	for lang, w := range barkWords {
 		for k := range barkWords["en"] {
 			if w[k] == "" {

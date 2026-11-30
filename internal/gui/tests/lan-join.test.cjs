@@ -25,8 +25,8 @@ const ME = {
   usage: { today: { calls: 0 }, "7d": { calls: 0 }, "30d": { calls: 0 } }, topModels: [],
   models: [{ id: "plan/m1", label: "m1 · Plan" }],
 };
-const LOCALE = { en: "en-US", zh: "zh-CN", "zh-TW": "zh-TW", ja: "ja-JP", de: "de-DE" };
-const TITLE = { en: "Join this magpie", zh: "加入这个 magpie", "zh-TW": "加入這個 magpie", ja: "この magpie に参加", de: "Diesem magpie beitreten" };
+const LOCALE = { en: "en-US", zh: "zh-CN", "zh-TW": "zh-TW", ja: "ja-JP", de: "de-DE", ko: "ko-KR" };
+const TITLE = { en: "Join this magpie", zh: "加入这个 magpie", "zh-TW": "加入這個 magpie", ja: "この magpie に参加", de: "Diesem magpie beitreten", ko: "이 magpie에 참여" };
 
 async function openJoin(browser, lang, { open = true } = {}) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: LOCALE[lang], reducedMotion: "reduce" })).newPage();
@@ -100,7 +100,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
     t.after(() => browser.close());
 
-    for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+    for (const lang of Object.keys(LOCALE)) {
       await t.test(lang + ": a computer joins and gets its key and setup", async () => {
         const { page, seen } = await openJoin(browser, lang);
         assert.equal(await page.locator("#join h1").textContent(), TITLE[lang]);
@@ -112,6 +112,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator("#joinErr").waitFor();
         const err = await page.locator("#joinErr").textContent();
         if (lang !== "en") assert.doesNotMatch(err, /Wrong password/);
+        if (lang === "ko") {
+          assert.equal(await page.locator("html").getAttribute("lang"), "ko");
+          assert.equal(err, "비밀번호가 올바르지 않습니다.");
+        }
         assert.equal(await page.locator("#info").isHidden(), true);
         await page.fill("#pw", PW);
         await page.click("#joinGo");

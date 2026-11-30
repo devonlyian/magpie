@@ -187,6 +187,16 @@ func TestLazyCatSignInTurnsAway(t *testing.T) {
 		reached = false
 		turnedAway(c.name+", the API", onePortCall(t, h, "GET", "/api/state", lazyCatPeer, lazyCatDomain, "", over(c.hdr, lazyCatAPI...)...), c.says, false)
 	}
+	reached = false
+	ko := over(lazyCatPage, "Accept-Language", "ko-KR")
+	guest := over(lazyCatSignedIn, "X-HC-User-ID", "guest<&", "X-HC-User-Role", "NORMAL")
+	koForm := onePortCall(t, h, "GET", "/", lazyCatPeer, lazyCatDomain, "", over(guest, ko...)...)
+	turnedAway("Korean non-admin", koForm, `LazyCat 계정 "guest<&"(역할: "NORMAL")에는 관리자 권한이 없습니다.`, true)
+	if !strings.Contains(koForm.Body.String(), "guest&lt;&amp;") || strings.Contains(koForm.Body.String(), "guest<&") {
+		t.Errorf("Korean sign-in did not escape the account name: %s", koForm.Body.String())
+	}
+	badFetch := over(lazyCatSignedIn, "Accept", "text/html", "Accept-Language", "ko-KR", "Sec-Fetch-Site", "unknown-site")
+	turnedAway("Korean Fetch Metadata", onePortCall(t, h, "GET", "/", lazyCatPeer, lazyCatDomain, "", badFetch...), `브라우저가 보낸 요청 출처(Sec-Fetch-Site) "unknown-site"`, true)
 	for _, c := range []struct {
 		name  string
 		again []string

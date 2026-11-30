@@ -13,7 +13,7 @@ import (
 // TestInstallWordsEveryLanguage: each language the dialog speaks has every
 // word, with the folder (and the error) where the English has them.
 func TestInstallWordsEveryLanguage(t *testing.T) {
-	for _, lang := range []string{"en", "zh", "zh-TW", "ja", "de"} {
+	for _, lang := range []string{"en", "zh", "zh-TW", "ja", "de", "ko"} {
 		w, ok := installText[lang]
 		if !ok {
 			t.Fatalf("%s: no words", lang)
@@ -42,6 +42,9 @@ func TestInstallWordsEveryLanguage(t *testing.T) {
 				}
 			}
 		}
+	}
+	if w := installWordsFor("ko"); w.ask != "이 폴더에 magpie를 설치하시겠습니까?" || w.install != "설치" || w.change != "변경…" {
+		t.Errorf("ko installer: %+v", w)
 	}
 	if installWordsFor("fr") != installText["en"] {
 		t.Error("a language without words isn't English")

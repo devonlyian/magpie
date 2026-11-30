@@ -30,6 +30,9 @@ func TestAlertText(t *testing.T) {
 		{"de", w, false, "Claude Code · a@b.c", "5 Stunden: 82,3% verbraucht, Zurücksetzung um 14:30"},
 		{"de", w, true, "Claude Code · a@b.c", "5 Stunden: 17,7% übrig, Zurücksetzung um 14:30"},
 		{"de", b, false, "DeepSeek", "Guthaben auf ¥4.20 gesunken (Warnschwelle 5)"},
+		{"ko", w, false, "Claude Code · a@b.c", "5시간 · 82.3% 사용 · 갱신 14:30"},
+		{"ko", w, true, "Claude Code · a@b.c", "5시간 · 17.7% 남음 · 갱신 14:30"},
+		{"ko", b, false, "DeepSeek", "잔액이 ¥4.20까지 줄었습니다(알림 기준 5)."},
 	} {
 		title, body := alertText(c.lang, c.a, 5, c.left, now)
 		if title != c.title || body != c.body {
@@ -57,6 +60,22 @@ func TestAlertText(t *testing.T) {
 	if _, body := alertText("de", week, 0, false, now); body != "7 Tage: 80% verbraucht, Zurücksetzung morgen um 14:30" {
 		t.Errorf("de tomorrow: %q", body)
 	}
+	for _, c := range []struct {
+		window string
+		at     *time.Time
+		body   string
+	}{
+		{"7 days", &tomorrow, "7일 · 80% 사용 · 갱신 내일 14:30"},
+		{"Weekly", &tomorrow, "주간 · 80% 사용 · 갱신 내일 14:30"},
+		{"Daily", new(reset.AddDate(0, 0, 4)), "일간 · 80% 사용 · 갱신 월요일 14:30"},
+		{"Monthly", new(reset.AddDate(0, 0, 7)), "월간 · 80% 사용 · 갱신 10월 8일 14:30"},
+		{"Vendor Window", nil, "Vendor Window · 80% 사용"},
+	} {
+		_, body := alertText("ko", provider.QuotaAlert{Name: "Codex", Window: c.window, Used: 80, ResetsAt: c.at}, 0, false, now)
+		if body != c.body {
+			t.Errorf("ko %s: %q, want %q", c.window, body, c.body)
+		}
+	}
 }
 
 // the reset reminder's lines (#720): what is left of a window, and resets
@@ -81,6 +100,8 @@ func TestReminderText(t *testing.T) {
 		{"zh-TW", c, "2 張重置卡尚未使用，將於 明天 14:30 過期"},
 		{"ja", c, "未使用のリセット 2 回分が 明日 14:30 に期限切れになります"},
 		{"de", c, "2 ungenutzte Resets verfallen morgen um 14:30"},
+		{"ko", r, "7일 한도가 55% 남았습니다. 내일 14:30 갱신되기 전에 사용하세요."},
+		{"ko", c, "남은 초기화 기회 2회가 만료됩니다. 만료 시각: 내일 14:30"},
 	} {
 		title, body := alertText(x.lang, x.a, 0, true, now)
 		if title != "Codex · a@b.c" || body != x.body {

@@ -35,9 +35,8 @@ func signInDays(at, now time.Time) int {
 	return max(d, 1)
 }
 
-// signInText is the notification of a sign-in alert in the language (en,
-// zh, zh-TW, ja or de): the subscription and account, and that it has to
-// be signed in again, or in how many days its sign-in ends.
+// signInText names the subscription and account in the app's language,
+// with a prompt to sign in again and any days left before sign-in expires.
 func signInText(lang string, a provider.SignInAlert, now time.Time) (title, body string) {
 	title = a.Name
 	if a.User != "" {
@@ -71,6 +70,11 @@ func signInText(lang string, a provider.SignInAlert, now time.Time) (title, body
 			return title, fmt.Sprintf("Die Anmeldung endet in %d Tagen – zum erneuten Anmelden klicken", n)
 		}
 		return title, "Abgemeldet – zum erneuten Anmelden klicken"
+	case "ko":
+		if n > 0 {
+			return title, fmt.Sprintf("%d일 후 로그인 상태가 만료됩니다. 눌러서 다시 로그인하세요.", n)
+		}
+		return title, "로그인 상태가 만료되었습니다. 눌러서 다시 로그인하세요."
 	}
 	if n == 1 {
 		return title, "Sign-in ends in 1 day — click to sign in again"

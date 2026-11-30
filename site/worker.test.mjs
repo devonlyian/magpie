@@ -635,7 +635,10 @@ test("sponsors: /go/<id>/home and /readme send the browser to the sponsor's own 
 test("sponsors: the home page and the READMEs link every sponsor through /go", async () => {
   const { readFileSync } = await import("node:fs");
   const { SPONSORS } = await import("./sponsors.js");
-  const pages = { home: [new URL("./public/index.html", import.meta.url)], readme: [new URL("../README.md", import.meta.url), new URL("../README.zh-CN.md", import.meta.url)] };
+  const pages = {
+    home: [new URL("./public/index.html", import.meta.url)],
+    readme: [new URL("../README.md", import.meta.url), new URL("../README.zh-CN.md", import.meta.url), new URL("../README.ko.md", import.meta.url)],
+  };
   for (const [where, files] of Object.entries(pages))
     for (const f of files) {
       const text = readFileSync(f, "utf8");

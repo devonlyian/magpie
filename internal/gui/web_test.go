@@ -44,6 +44,50 @@ func TestWebGuard(t *testing.T) {
 	if c := do(r).Code; c != http.StatusUnauthorized {
 		t.Fatalf("wrong cookie: %d", c)
 	}
+	for _, c := range []struct{ where, hint string }{
+		{"", "magpie가 시작할 때 출력한 링크의 k= 값"},
+		{webStartKeyHint, "컨테이너는 docker logs, 서비스는 magpie daemon web에서 확인"},
+		{webStartKeyHint + webFixedKeyHint, "또는 MAGPIE_WEB_KEY 값"},
+		{appPageWhere, "설정 › 네트워크 및 공유 › 브라우저 접속"},
+	} {
+		r := httptest.NewRequest("GET", "/?view=usage&tab=requests", nil)
+		r.Header.Set("Accept", "text/html")
+		r.Header.Set("Accept-Language", "ko-KR,en;q=0.8")
+		rec := httptest.NewRecorder()
+		webGuard("c", "key", c.where, nil, http.NotFoundHandler()).ServeHTTP(rec, r)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("ko login: status %d", rec.Code)
+		}
+		for _, want := range []string{`<html lang="ko">`, "<h1>로그인</h1>", `<button type="submit">로그인</button>`, "키를 붙여넣으세요", "로그인 쿠키를 보내지 않아", c.hint, `value="/?view=usage&amp;tab=requests"`} {
+			if !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("ko login with %q: missing %q", c.where, want)
+			}
+		}
+	}
+	r = httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Accept", "text/html")
+	r.Header.Set("Accept-Language", "fr-FR")
+	if body := do(r).Body.String(); !strings.Contains(body, `<html lang="en">`) || !strings.Contains(body, "<h1>Sign in</h1>") {
+		t.Error("unknown browser language did not get the English form")
+	}
+	r = httptest.NewRequest("GET", "/api/state", nil)
+	r.Header.Set("Accept-Language", "ko-KR")
+	if response := do(r); response.Code != http.StatusUnauthorized || !strings.Contains(response.Body.String(), "sent no sign-in cookie") || strings.Contains(response.Body.String(), "<html") {
+		t.Fatalf("Korean API request: %d %s", response.Code, response.Body.String())
+	}
+	for _, key := range []string{"wrong", "key"} {
+		r := httptest.NewRequest("POST", webSignInPath, strings.NewReader(url.Values{"key": {key}, "back": {"/?view=usage"}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Accept-Language", "ko-KR")
+		rec := do(r)
+		if key == "wrong" {
+			if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "입력한 키는 현재 magpie web의 키와 일치하지 않습니다.") {
+				t.Fatalf("ko wrong key: %d %s", rec.Code, rec.Body.String())
+			}
+		} else if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?view=usage" || len(rec.Result().Cookies()) != 1 {
+			t.Fatalf("ko sign-in: %d %v", rec.Code, rec.Header())
+		}
+	}
 }
 
 // Over TLS the sign-in cookie is Secure: cookies aren't kept per port, so

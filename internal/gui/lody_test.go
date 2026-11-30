@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/settings"
 )
 
 // installedApp puts app, with bundle id id, in home's Applications: on a
@@ -86,10 +87,16 @@ func TestLinkSaidIsTranslated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	byLang := parsePageWords(string(words))
 	for exe, said := range linkSaid {
-		key, _ := json.Marshal(said)
-		if n := strings.Count(string(words), string(key)+":"); n != 4 {
-			t.Errorf("%v: i18n.js has %q in %d languages, want zh, zh-TW, ja and de", exe, said, n)
+		for _, lang := range settings.Langs {
+			if lang == "system" || lang == "en" {
+				continue
+			}
+			word := byLang[lang][said]
+			if !strings.Contains(word, "{app}") || strings.Contains(word, "{exe}") != exe {
+				t.Errorf("%v: i18n.js %s is missing %q or its placeholders", exe, lang, said)
+			}
 		}
 		if !strings.Contains(said, "{app}") || strings.Contains(said, "{exe}") != exe {
 			t.Errorf("%v: %q doesn't say {app}, or {exe} only when it is set", exe, said)

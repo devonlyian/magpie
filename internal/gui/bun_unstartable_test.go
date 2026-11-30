@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/yetone/magpie/internal/plugin"
+	"github.com/yetone/magpie/internal/settings"
 )
 
 // A plugin install on a bun this Windows or processor can't run answers
@@ -41,10 +41,15 @@ func TestBunSaidIsTranslated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for why, said := range bunSaid {
-		key, _ := json.Marshal(said)
-		if n := strings.Count(string(words), string(key)+":"); n != 4 {
-			t.Errorf("%s: i18n.js has %q in %d languages, want zh, zh-TW, ja and de", why, said, n)
+	byLang := parsePageWords(string(words))
+	for _, lang := range settings.Langs {
+		if lang == "system" || lang == "en" {
+			continue
+		}
+		for why, said := range bunSaid {
+			if byLang[lang][said] == "" {
+				t.Errorf("%s: i18n.js is missing %q in %s", why, said, lang)
+			}
 		}
 	}
 }

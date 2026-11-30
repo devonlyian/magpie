@@ -568,9 +568,10 @@ func TestTurnedAwayOffersAPasskey(t *testing.T) {
 	passkeyHome(t)
 	key := "0123456789abcdef-page"
 	h := passkeyServed(key)
-	page := func() string {
+	page := func(lang string) string {
 		r := httptest.NewRequest("GET", pkOrigin+"/", nil)
 		r.Header.Set("Accept", "text/html")
+		r.Header.Set("Accept-Language", lang)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		if w.Code != http.StatusUnauthorized {
@@ -578,19 +579,24 @@ func TestTurnedAwayOffersAPasskey(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	if p := page(); strings.Contains(p, "Sign in with passkey") || !strings.Contains(p, `name="key"`) || strings.Contains(p, "%!") {
+	if p := page("en"); strings.Contains(p, "Sign in with passkey") || !strings.Contains(p, `name="key"`) || strings.Contains(p, "%!") {
 		t.Fatalf("with no passkey: %s", p)
 	}
 	if code, o := newSoftAuth(t, coseES256).register(t, h, pkOrigin, key, "", nil); code != 200 {
 		t.Fatalf("add: %d %v", code, o)
 	}
-	p := page()
-	for _, want := range []string{"Sign in with passkey", `name="key"`, passkeyOptionsPath, passkeySignInPath, "isSecureContext", "https"} {
-		if !strings.Contains(p, want) {
-			t.Errorf("the page lacks %q", want)
+	for _, c := range []struct{ lang, button, hint string }{
+		{"en", "Sign in with passkey", "Passkeys need https at a name"},
+		{"ko-KR", "패스키로 로그인", "패스키에는 호스트 이름으로 접속하는 HTTPS 연결이 필요합니다"},
+	} {
+		p := page(c.lang)
+		for _, want := range []string{c.button, c.hint, `name="key"`, passkeyOptionsPath, passkeySignInPath, "isSecureContext"} {
+			if !strings.Contains(p, want) {
+				t.Errorf("%s: the page lacks %q", c.lang, want)
+			}
 		}
-	}
-	if strings.Contains(p, "%!") || strings.Contains(p, key) {
-		t.Errorf("the page: %s", p)
+		if strings.Contains(p, "%!") || strings.Contains(p, key) {
+			t.Errorf("%s: %s", c.lang, p)
+		}
 	}
 }

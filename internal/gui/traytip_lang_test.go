@@ -24,6 +24,9 @@ func TestTrayTooltipFollowsMagpiesLanguage(t *testing.T) {
 	if got, want := trayIdleTip("en", today, "usd", 0), "magpie\nToday: 121K tokens (2.9K in · 180 out · 118K cached)\n3 requests"; got != want {
 		t.Errorf("en idle tip =\n%q, want\n%q", got, want)
 	}
+	if got, want := trayIdleTip("ko", today, "usd", 0), "magpie\n오늘: 121K 토큰 (입력 2.9K · 출력 180 · 캐시 118K)\n요청 3건"; got != want {
+		t.Errorf("ko idle tip =\n%q, want\n%q", got, want)
+	}
 	if got, want := trayTotalCard("zh", "usage:today", today, "usd", 0).Name, "magpie 今日\n121K token（输入 2.9K · 输出 180 · 缓存 118K）\n3 个请求"; got != want {
 		t.Errorf("zh total card =\n%q, want\n%q", got, want)
 	}
@@ -43,7 +46,7 @@ func TestTrayTooltipFollowsMagpiesLanguage(t *testing.T) {
 	}
 
 	english := []string{"Today", "tokens", "K in", "0 in", " out", "cached", "request", " used", " left", "resets", "pace ", "as of", "Last 7", "no known price", "couldn't", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
-	for _, lang := range []string{"zh", "zh-TW", "ja", "de"} {
+	for _, lang := range []string{"zh", "zh-TW", "ja", "de", "ko"} {
 		priced := today
 		priced.Cost, priced.Unpriced = 1.5, 1
 		readAt := now.Add(-2 * time.Hour)

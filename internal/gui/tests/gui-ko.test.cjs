@@ -1,0 +1,144 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { test } = require("node:test");
+const { strings } = require("./strings.cjs");
+const { chromium, webkit } = require("playwright");
+
+const { watchSettingsReads, settingsDrawn } = require("./reader.cjs");
+const assets = path.resolve(__dirname, "../assets");
+
+test("Korean covers each catalog with the English placeholders and tags", () => {
+  const marks = (s) => [...s.matchAll(/\{\w+\}|<\/?\w+[^>]*>/g)].map((m) => m[0]).sort();
+  for (const { file, dict: { zh, ko } } of strings().files) {
+    assert.deepEqual(Object.keys(ko).sort(), Object.keys(zh).sort(), file);
+    for (const [key, value] of Object.entries(ko)) {
+      assert.ok(typeof value === "string" && value.trim(), `${file}: empty Korean for ${key}`);
+      assert.deepEqual(marks(value), marks(key), `${file}: Korean for ${JSON.stringify(key)}`);
+    }
+  }
+});
+
+function serve(settings, posted = []) {
+  return async (r) => {
+    const url = new URL(r.request().url());
+    const json = (data) => r.fulfill({ json: data });
+    if (url.pathname === "/boot.js") return r.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = ${JSON.stringify({ ...settings, web: false })};` });
+    if (url.pathname === "/wails/runtime.js") return r.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
+    if (url.pathname === "/api/state") return json({ agents: [], profiles: [], settings });
+    if (url.pathname === "/api/settings") {
+      if (r.request().method() === "POST") {
+        const body = r.request().postDataJSON();
+        posted.push(body.lang);
+        Object.assign(settings, body);
+      }
+      return json(settings);
+    }
+    if (url.pathname === "/api/gateway/trace") return json({ mine: true, seq: 0, totals: {}, routes: [] });
+    if (url.pathname === "/api/providers") return json({ providers: [], presets: [], excluded: [], gateway: { running: true, window: true } });
+    if (url.pathname === "/api/plugins") return json({ plugins: [] });
+    if (url.pathname === "/api/usage/quotas") return json([]);
+    if (url.pathname === "/api/usage/requests") {
+      const rows = Array.from({ length: 3 }, (_, i) => ({
+        t: new Date(Date.now() - i * 1000).toISOString(), agent: "codex", model: "fixture", provider: "local",
+        in: 100, out: 126, ms: 3300, ttft_ms: 300, status: 200, tries: i === 0 ? 3 : 1,
+      }));
+      return json({
+        period: url.searchParams.get("period"), rows, total: rows.length, calls: rows.length, errors: 0,
+        input: 300, output: 378, series: [], by: {}, agents: [],
+        speeds: [{ model: "fixture", requests: 3, tps: 42, ttft_ms: 300 }],
+        provider_speeds: [{ model: "fixture", provider: "local", requests: 3, tries: 5, failed: 2, tps: 42, ttft_ms: 300 }],
+      });
+    }
+    if (url.pathname.startsWith("/api/")) return json({});
+    const file = path.join(assets, url.pathname === "/" ? "index.html" : url.pathname);
+    const contentType = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" }[path.extname(file)];
+    try { await r.fulfill({ body: await fs.readFile(file), contentType }); } catch { await r.fulfill({ status: 404, body: "" }); }
+  };
+}
+
+async function open(browser, system, settings, query = "", width = 1000, posted) {
+  const context = await browser.newContext({ locale: system, viewport: { width, height: 760 }, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.route("**/*", serve(settings, posted));
+  await watchSettingsReads(page);
+  await page.goto(`http://magpie.test/${query}`);
+  await page.waitForFunction(() => load.done);
+  return { page, context };
+}
+
+const navNames = (page) => Promise.all(["agents", "sessions", "library", "providers"].map((view) =>
+  page.locator(`#nav [data-view=${view}]`).textContent()));
+
+const ariaNames = (page) => Promise.all(["#nav", "#sessionTerminalSelect"].map((id) =>
+  page.locator(id).getAttribute("aria-label")));
+
+for (const [name, engine] of Object.entries({ chromium, webkit })) {
+  test(`${name}: Korean follows the system, saved preference and URL override`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    for (const [lang, sys, query, want] of [
+      ["system", "ko-KR", "", "ko-KR"],
+      ["system", "ko", "", "ko-KR"],
+      ["en", "ko-KR", "", "en"],
+      ["ko", "en-US", "?locale=en", "en"],
+      ["system", "fr-FR", "", "en"],
+    ]) {
+      const { page, context } = await open(browser, sys, { lang, theme: "light" }, query);
+      assert.equal(await page.locator("html").getAttribute("lang"), want, `${lang} on ${sys} ${query}`);
+      const labels = want === "ko-KR" ? ["에이전트", "세션", "라이브러리", "공급자"] : ["Agents", "Sessions", "Library", "Providers"];
+      assert.deepEqual(await navNames(page), labels);
+      await context.close();
+    }
+    const { page, context } = await open(browser, "ko-KR", { lang: "system", theme: "light" }, "?mode=panel", 440);
+    await page.locator("#ptabs [data-ptab=agents]").waitFor();
+    assert.equal(await page.locator("#ptabs [data-ptab=agents]").innerText(), "에이전트");
+    assert.equal(await page.locator("#ptabs [data-ptab=stats]").innerText(), "사용량");
+    await context.close();
+
+    const { page: usage } = await open(browser, "en-US", { lang: "ko", theme: "light" }, "?view=usage");
+    await usage.locator("#usageTab [data-seg=requests]").press("Enter");
+    await usage.locator("#ledSpeed .led-spd-by .opt").filter({ hasText: "공급자" }).press("Enter");
+    const failure = usage.locator("#ledSpeed .by-prov td[title='5건 중 2건 실패']");
+    await failure.waitFor({ state: "attached" });
+    assert.equal(await failure.textContent(), "40%");
+  });
+
+  test(`${name}: the Korean menu choice saves, reloads and relabels accessible names`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const settings = { lang: "en", theme: "light" }, posted = [];
+    const { page } = await open(browser, "en-US", settings, "?view=settings&tab=general", 440, posted);
+    await settingsDrawn(page);
+    assert.deepEqual(await ariaNames(page), ["Main navigation", "Session terminal"]);
+    const pick = page.locator("#langPick");
+    await pick.press("Enter");
+    const items = page.locator(".proto-menu .pm-item");
+    await items.first().waitFor();
+    const menu = await items.evaluateAll((buttons) => buttons.map((button) => {
+      const name = button.querySelector(".pm-name"), box = button.getBoundingClientRect();
+      return { text: name.textContent, visible: box.left >= 0 && box.right <= innerWidth && name.scrollWidth <= name.clientWidth + 1 };
+    }));
+    assert.deepEqual(menu.map((item) => item.text), ["System", "English", "简体中文", "繁體中文", "日本語", "Deutsch", "한국어"]);
+    assert.ok(menu.every((item) => item.visible), JSON.stringify(menu));
+    await items.filter({ hasText: "한국어" }).press("Enter");
+    await page.waitForFunction(() => document.documentElement.lang === "ko-KR");
+    assert.deepEqual(posted, ["ko"]);
+    assert.deepEqual(await ariaNames(page), ["주 탐색", "세션 터미널"]);
+
+    await page.reload();
+    await settingsDrawn(page);
+    assert.equal(await page.locator("html").getAttribute("lang"), "ko-KR");
+    assert.match(await page.locator("#prefs").getAttribute("title"), /^설정/);
+    assert.equal(await page.locator("#setTab-general").textContent(), "일반");
+    assert.equal(await pick.getAttribute("aria-label"), "언어");
+    assert.equal(await pick.innerText(), "한국어");
+
+    await pick.press("Enter");
+    await items.filter({ hasText: "English" }).press("Enter");
+    await page.waitForFunction(() => document.documentElement.lang === "en");
+    assert.deepEqual(posted, ["ko", "en"]);
+    assert.deepEqual(await ariaNames(page), ["Main navigation", "Session terminal"]);
+  });
+}

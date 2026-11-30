@@ -28,8 +28,8 @@ const ME = {
   topModels: [{ id: "m2", calls: 12, errors: 0, input: 2000, output: 500, cache_read: 0, cache_write: 0, cost: 0.5, unpriced: 0 }],
   models: [{ id: "plan/m1", label: "m1 · Plan" }, { id: "plan/m2", label: "m2 · Plan" }],
 };
-const TITLE = { en: "Your gateway key", zh: "你的网关密钥", "zh-TW": "你的閘道金鑰", ja: "あなたのゲートウェイキー", de: "Ihr Zugangsschlüssel" };
-const LOCALE = { en: "en-US", zh: "zh-CN", "zh-TW": "zh-TW", ja: "ja-JP", de: "de-DE" };
+const TITLE = { en: "Your gateway key", zh: "你的网关密钥", "zh-TW": "你的閘道金鑰", ja: "あなたのゲートウェイキー", de: "Ihr Zugangsschlüssel", ko: "내 게이트웨이 키" };
+const LOCALE = { en: "en-US", zh: "zh-CN", "zh-TW": "zh-TW", ja: "ja-JP", de: "de-DE", ko: "ko-KR" };
 
 async function open(engine, lang, me = ME) {
   const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
@@ -60,7 +60,7 @@ const signIn = async (page, key) => {
 const snippet = (page) => page.locator("#snip pre").first().textContent();
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+  for (const lang of Object.keys(LOCALE)) {
     test(`${engine} ${lang}: a key's holder sees their own key and its setup`, async (t) => {
       const { browser, page, seen } = await open(engine, lang);
       t.after(() => browser.close());
@@ -71,6 +71,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const err = await page.locator("#err").textContent();
       assert.ok(err.length > 10, err);
       if (lang !== "en") assert.doesNotMatch(err, /enabled gateway key/);
+      if (lang === "ko") {
+        assert.equal(await page.locator("html").getAttribute("lang"), "ko");
+        assert.equal(err, "여기서 사용할 수 있는 게이트웨이 키가 아닙니다. 키를 발급한 사람에게 확인하세요.");
+      }
       assert.equal(await page.locator("#info").isHidden(), true);
       await signIn(page, KEY);
       await page.locator("#info").waitFor();

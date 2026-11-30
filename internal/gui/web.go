@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/klauspost/compress/gzhttp"
+	"golang.org/x/text/language"
 
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/plugin"
@@ -104,9 +105,9 @@ func StartWeb(addr, version string) (*Web, error) {
 		return nil, err
 	}
 	// where a browser turned away finds the key
-	where := "the k= in the link magpie printed when it started (docker logs shows it for a container, magpie daemon web for the service)"
+	where := webStartKeyHint
 	if fixed {
-		where += ", or MAGPIE_WEB_KEY"
+		where += webFixedKeyHint
 	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -267,6 +268,51 @@ func CheckWebKey(k string) error {
 	return nil
 }
 
+const (
+	webDefaultKeyHint = "the k= in the link magpie printed when it started"
+	webStartKeyHint   = webDefaultKeyHint + " (docker logs shows it for a container, magpie daemon web for the service)"
+	webFixedKeyHint   = ", or MAGPIE_WEB_KEY"
+)
+
+var webLanguages = language.NewMatcher([]language.Tag{language.English, language.Korean})
+
+func webKorean(r *http.Request) bool {
+	_, index := language.MatchStrings(webLanguages, r.Header.Values("Accept-Language")...)
+	return index == 1
+}
+
+func webHTMLGet(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html")
+}
+
+// webRejection translates the browser's reason before formatting it.
+// Plain-text replies and the short reasons written to the log use English.
+func webRejection(r *http.Request, en, ko string, args ...any) string {
+	if webHTMLGet(r) && webKorean(r) {
+		en = ko
+	}
+	if len(args) == 0 {
+		return en
+	}
+	return fmt.Sprintf(en, args...)
+}
+
+func webKeyHintKo(where string) string {
+	const start = "magpie가 시작할 때 출력한 링크의 k= 값"
+	const logs = "(컨테이너는 docker logs, 서비스는 magpie daemon web에서 확인)"
+	switch where {
+	case webDefaultKeyHint:
+		return start
+	case webStartKeyHint:
+		return start + " " + logs
+	case webStartKeyHint + webFixedKeyHint:
+		return start + " " + logs + " 또는 MAGPIE_WEB_KEY 값"
+	case appPageWhere:
+		return "magpie 앱의 설정 › 네트워크 및 공유 › 브라우저 접속에 있는 링크의 k= 값"
+	}
+	return where
+}
+
 // webGuard lets through requests with the key: in the link's k, which it
 // trades for a cookie (kept for webCookieAge) and a clean address, or in
 // that cookie; or, when box isn't nil, those it lets in (a LazyCat box's
@@ -276,7 +322,7 @@ func CheckWebKey(k string) error {
 // link), so a bookmark doesn't send anyone back to the start-up log.
 func webGuard(cookie, key, where string, box boxSignIn, next http.Handler) http.Handler {
 	if where == "" {
-		where = "the k= in the link magpie printed when it started"
+		where = webDefaultKeyHint
 	}
 	same := func(v string) bool { return subtle.ConstantTimeCompare([]byte(v), []byte(key)) == 1 }
 	setCookie := func(rw http.ResponseWriter, r *http.Request) {
@@ -314,7 +360,8 @@ func webGuard(cookie, key, where string, box boxSignIn, next http.Handler) http.
 				// a browser gets the form, as without a key: a bare line
 				// of text read as a broken page (jenryai on X)
 				why := "This link's key is not this magpie web's: the key changed since the link was made, or the link is another magpie's."
-				if r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html") {
+				if webHTMLGet(r) {
+					why = webRejection(r, why, "이 링크의 키는 현재 magpie web의 키와 일치하지 않습니다. 링크를 만든 뒤 키가 바뀌었거나 다른 magpie의 링크입니다.")
 					webTurnedAwayAt(rw, r, u.RequestURI(), why, where, pk)
 					return
 				}
@@ -336,7 +383,11 @@ func webGuard(cookie, key, where string, box boxSignIn, next http.Handler) http.
 			r.Body = http.MaxBytesReader(rw, r.Body, 4096)
 			back := localPath(r.PostFormValue("back"))
 			if !same(r.PostFormValue("key")) {
-				webTurnedAwayAt(rw, r, back, "That key is not this magpie web's.", where, pk)
+				why := "That key is not this magpie web's."
+				if webKorean(r) {
+					why = "입력한 키는 현재 magpie web의 키와 일치하지 않습니다."
+				}
+				webTurnedAwayAt(rw, r, back, why, where, pk)
 				return
 			}
 			signIn(rw, r, back)
@@ -393,9 +444,15 @@ func webGuard(cookie, key, where string, box boxSignIn, next http.Handler) http.
 				return
 			}
 		}
-		why, short := "This browser isn't signed in at this address: it sent no sign-in cookie. Opening the link with the key once signs it in, at the address in the link (a name and an IP are two addresses, and a private window is a browser of its own). A browser keeps cookies per host, not per port, so another service on this host's other ports can take the sign-in away: by clearing its site data (a sign-out often does), or by filling the host's cookie limit.", "no cookie sent"
+		why := webRejection(r,
+			"This browser isn't signed in at this address: it sent no sign-in cookie. Opening the link with the key once signs it in, at the address in the link (a name and an IP are two addresses, and a private window is a browser of its own). A browser keeps cookies per host, not per port, so another service on this host's other ports can take the sign-in away: by clearing its site data (a sign-out often does), or by filling the host's cookie limit.",
+			"이 브라우저에서 로그인 쿠키를 보내지 않아 이 주소에 로그인되어 있지 않습니다. 키가 포함된 링크를 한 번 열면 링크의 주소에 로그인합니다. 호스트 이름과 IP 주소는 별개이며 비공개 창에도 별도로 로그인해야 합니다. 브라우저는 포트별이 아닌 호스트별로 쿠키를 보관합니다. 같은 호스트의 다른 포트에서 실행 중인 서비스가 사이트 데이터를 지우거나(예를 들어 로그아웃 시) 쿠키 한도를 채우면 로그인이 풀릴 수 있습니다.")
+		short := "no cookie sent"
 		if len(sent) > 0 {
-			why, short = "This browser's sign-in cookie holds a key that isn't this magpie web's: the key changed after it signed in (MAGPIE_WEB_KEY changed, or a start without it made a new one).", "its cookie holds another key"
+			why = webRejection(r,
+				"This browser's sign-in cookie holds a key that isn't this magpie web's: the key changed after it signed in (MAGPIE_WEB_KEY changed, or a start without it made a new one).",
+				"이 브라우저의 로그인 쿠키에 저장된 키는 현재 magpie web의 키와 일치하지 않습니다. 로그인 이후 MAGPIE_WEB_KEY 값이 바뀌었거나 값 없이 시작하면서 새 키가 생성되었습니다.")
+			short = "its cookie holds another key"
 		}
 		lead := "the key is " + where + ". "
 		// on a LazyCat box the box's sign-in is the way in, with no
@@ -407,7 +464,7 @@ func webGuard(cookie, key, where string, box boxSignIn, next http.Handler) http.
 			}
 			lead = ""
 		}
-		if r.Method != http.MethodGet || !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		if !webHTMLGet(r) {
 			http.Error(rw, lead+why, http.StatusUnauthorized)
 			return
 		}
@@ -455,28 +512,35 @@ func webTurnedAway(rw http.ResponseWriter, r *http.Request, back, why, where str
 	webTurnedAwayAt(rw, r, back, why, where, nil)
 }
 
-// webTurnedAwayAt is webTurnedAway with "Sign in with passkey" under the
-// field when pk's key has a passkey: the browser shows it where it can
-// use one (a secure context at a name, not an IP address), and says what
-// it needs where it can't.
+// webTurnedAwayAt also offers a passkey when one is registered for the key.
 func webTurnedAwayAt(rw http.ResponseWriter, r *http.Request, back, why, where string, pk *passkeyPage) {
+	lang, pageTitle, heading := "en", "magpie web", "Sign in"
+	label := "Paste the key, " + where + ":"
+	pkLabel := "Sign in with passkey"
+	pkHint := "Passkeys need https at a name: open this page through tailscale serve, a proxy with TLS, or MAGPIE_TLS_CERT."
+	if webKorean(r) {
+		lang, pageTitle, heading = "ko", "로그인 · magpie web", "로그인"
+		label = "키를 붙여넣으세요. 키 위치: " + webKeyHintKo(where)
+		pkLabel = "패스키로 로그인"
+		pkHint = "패스키에는 호스트 이름으로 접속하는 HTTPS 연결이 필요합니다. tailscale serve, TLS 프록시 또는 MAGPIE_TLS_CERT를 사용해 이 페이지를 여세요."
+	}
+	passkey := ""
+	if pk != nil && pk.hasAny() {
+		passkey = fmt.Sprintf(webPasskeyPart, pkLabel, html.EscapeString(pkHint))
+	}
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 	rw.Header().Set("Cache-Control", "no-store")
 	rw.WriteHeader(http.StatusUnauthorized)
-	passkey := ""
-	if pk != nil && pk.hasAny() {
-		passkey = webPasskeyPart
-	}
-	fmt.Fprintf(rw, webTurnedAwayPage, webLogo(), html.EscapeString(why), webSignInPath, html.EscapeString(where), html.EscapeString(back), passkey)
+	fmt.Fprintf(rw, webTurnedAwayPage, lang, pageTitle, webLogo(), heading, html.EscapeString(why), webSignInPath, html.EscapeString(label), html.EscapeString(back), heading, passkey)
 }
 
 // webPasskeyPart is the sign-in page's passkey button, hidden until its
 // script finds the browser can use a passkey here, and the line saying
 // what it needs where it can't. The form's back is where it returns to.
-const webPasskeyPart = `<div class="pk"><button type="button" id="pk" class="alt" hidden>Sign in with passkey</button><p id="pkno" class="note" hidden></p><p id="pkerr" class="note err" hidden></p></div>
+const webPasskeyPart = `<div class="pk"><button type="button" id="pk" class="alt" hidden>%s</button><p id="pkno" class="note" data-hint="%s" hidden></p><p id="pkerr" class="note err" hidden></p></div>
 <script>(function(){
 var b=document.getElementById('pk'),no=document.getElementById('pkno'),er=document.getElementById('pkerr'),h=location.hostname;
-if(/^[0-9.]+$/.test(h)||h.indexOf(':')>=0||h.charAt(0)==='['||!window.isSecureContext){no.textContent='Passkeys need https at a name: open this page through tailscale serve, a proxy with TLS, or MAGPIE_TLS_CERT.';no.hidden=false;return}
+if(/^[0-9.]+$/.test(h)||h.indexOf(':')>=0||h.charAt(0)==='['||!window.isSecureContext){no.textContent=no.dataset.hint;no.hidden=false;return}
 if(!window.PublicKeyCredential||!navigator.credentials)return;
 function enc(a){a=new Uint8Array(a);var s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function dec(s){s=atob(s.replace(/-/g,'+').replace(/_/g,'/'));var a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
@@ -506,7 +570,7 @@ finally{b.disabled=false}
 // tokens copied (--bg, --card, --line, --fg, --fg-2, --accent and their
 // dark values), light or dark as the system is (jenryai on X: a server's
 // page turned away read as unstyled).
-const webTurnedAwayPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>magpie web</title>
+const webTurnedAwayPage = `<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>%s</title>
 <style>
 :root{--bg:#f4f4f6;--card:#fff;--line:#e3e3e8;--fg:#1c1c21;--fg-2:#4b4b53;--accent:#4f46e5;--accent-fg:#fff;--ring:rgba(79,70,229,.22);--edge:0 0 0 1px rgba(0,0,0,.05),0 1px 2px rgba(0,0,0,.04);color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1a1e;--card:#232327;--line:#333339;--fg:#ededf1;--fg-2:#b9b9c1;--accent:#a5b4fc;--accent-fg:#14142a;--ring:rgba(165,180,252,.25);--edge:inset 0 0 0 1px rgba(255,255,255,.06)}}
@@ -531,8 +595,8 @@ button:disabled{opacity:.6;cursor:default}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style></head>
 <body><main><div class="brand">%s<span>magpie</span></div>
-<div class="card"><h1>Sign in</h1><p class="why">%s</p>
-<form method="post" action="%s"><label for="key">Paste the key, %s:</label><input type="hidden" name="back" value="%s"><div class="row"><input type="password" id="key" name="key" autocomplete="current-password" autofocus required><button type="submit">Sign in</button></div></form>%s</div></main></body></html>`
+<div class="card"><h1>%s</h1><p class="why">%s</p>
+<form method="post" action="%s"><label for="key">%s</label><input type="hidden" name="back" value="%s"><div class="row"><input type="password" id="key" name="key" autocomplete="current-password" autofocus required><button type="submit">%s</button></div></form>%s</div></main></body></html>`
 
 // webLogo is the brand's bird as index.html draws it, read once from the
 // build's own index.html so the two never differ; "" when it can't be found.
