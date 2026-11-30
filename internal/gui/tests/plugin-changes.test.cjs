@@ -72,13 +72,14 @@ function server(lang, asked) {
 const L = {
   en: { installed: "Installed", whatsNew: "What's new", changelog: "Changelog", day: "Nov 30, 2026", close: "Close" },
   zh: { installed: "已安装", whatsNew: "更新内容", changelog: "更新日志", day: "2026年11月30日", close: "关闭" },
+  ko: { installed: "설치됨", whatsNew: "업데이트 내용", changelog: "변경 이력", day: "2026년 11월 30일", close: "닫기" },
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   test(engine + ": a plugin's update says what changed", async (t) => {
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
     t.after(() => browser.close());
-    for (const lang of ["en", "zh"]) {
+    for (const lang of Object.keys(L)) {
       await t.test(lang, async () => {
         const w = L[lang];
         const asked = [];
