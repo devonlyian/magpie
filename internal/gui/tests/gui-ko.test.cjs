@@ -36,11 +36,12 @@ function serve(settings, posted = []) {
     }
     if (url.pathname === "/api/gateway/trace") return json({ mine: true, seq: 0, totals: {}, routes: [] });
     if (url.pathname === "/api/providers") return json({
-      providers: [{ id: "fixture", name: "Fixture", icon: "generic", agents: [], models: [
+      providers: [{ id: "fixture", name: "Fixture", icon: "generic", agents: [], key: { set: false, masked: "" }, models: [
         { id: "range", name: "Range", on: true, efforts: ["low", "medium", "ultra"] },
         { id: "pair", name: "Pair", on: true, efforts: ["low", "high"] },
       ] }],
-      presets: [], excluded: [], gateway: { running: true, window: true, mine: true, url: "http://127.0.0.1:3999", models: 2, calls: [], groups: [] },
+      presets: [{ id: "bedrock", name: "Amazon Bedrock", kind: "vendor", icon: "generic", note: "Bedrock API key" }],
+      excluded: [], gateway: { running: true, window: true, mine: true, url: "http://127.0.0.1:3999", models: 2, calls: [], groups: [] },
     });
     if (url.pathname === "/api/plugins") return json({ plugins: [] });
     if (url.pathname === "/api/usage/quotas") return json([]);
@@ -119,6 +120,16 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     await badges.first().waitFor();
     assert.deepEqual(await badges.allTextContents(), ["low–ultra", "low / high"]);
     assert.match(await page.locator("#gwModels .minfo").first().getAttribute("title"), /^추론 수준: low, medium, ultra\n/);
+  });
+
+  test(`${name}: the provider picker translates its built-in descriptions`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const { page } = await open(browser, "ko-KR", { lang: "ko", theme: "light" }, "?view=providers", 440);
+    await page.locator("#addProvider").click();
+    const preset = page.locator("#addSheet .tile", { has: page.getByText("Amazon Bedrock", { exact: true }) });
+    await preset.waitFor();
+    assert.equal(await preset.getAttribute("title"), "Bedrock API 키");
   });
 
   test(`${name}: the Korean menu choice saves, reloads and relabels accessible names`, async (t) => {

@@ -37,6 +37,7 @@ const groups = () => ({
 const words = {
   en: { edit: "Edit", save: "Save", label: "Every member busy", dflt: "Default", off: "Off", def: "1 min", four: "4 min", on: "each is asked again after a pause", offHint: "gets the last one's error at once" },
   zh: { edit: "编辑", save: "保存", label: "成员全都忙", dflt: "默认", off: "关闭", def: "1 分钟", four: "4 分钟", on: "依次再问一遍每个成员", offHint: "立刻拿到最后一个的错误" },
+  ko: { edit: "편집", save: "저장", label: "모든 모델이 일시적으로 응답할 수 없을 때", dflt: "기본값", off: "꺼짐", def: "1분", four: "4분", on: "최대 1분 동안 각 모델에 차례로 재시도", offHint: "마지막 모델에서 발생한 오류를 즉시 에이전트에 전달" },
 };
 
 function serve(lang, posts) {
@@ -69,7 +70,7 @@ function serve(lang, posts) {
 }
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh"]) {
+  for (const lang of ["en", "zh", "ko"]) {
     const w = words[lang];
     test(`${engine} ${lang}: a group waits out every member busy`, async (t) => {
       saved.patience = 0;
@@ -108,7 +109,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(await row.locator(".opt.on").textContent(), w.dflt, "a group that sets none follows the default");
       assert((await row.locator(".hint").textContent()).includes(w.on));
       await row.locator(".opt", { hasText: w.four }).click();
-      assert((await row.locator(".hint").textContent()).includes(lang === "zh" ? "4 分" : "4 min"));
+      const fourMinutes = { en: "4 min", zh: "4 分", ko: "최대 4분 동안 각 모델에 차례로 재시도" }[lang];
+      assert((await row.locator(".hint").textContent()).includes(fourMinutes));
       assert.equal((await save()).patience, 240);
 
       row = await open();
@@ -133,7 +135,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           "When every member has failed with an error that may pass — overloaded, unavailable, rate limited for a moment — and nothing of the reply has reached the agent, each is asked again after a pause, longer each time and never shorter than the vendor asks, for up to {n} more. A streaming agent is kept waiting meanwhile.",
           "{who} answered {status} · {fail}, and every member had failed with an error that may pass, so after {d} the {n} of them are asked again, in turn, before any of the reply reaches {agent}. The group waits up to {p} for one to answer.",
         ];
-        return ["zh", "zh-TW", "ja", "de"].flatMap((l) => keys.filter((k) => !I18N[l][k]).map((k) => l + ": " + k));
+        return ["zh", "zh-TW", "ja", "de", "ko"].flatMap((l) => keys.filter((k) => !I18N[l][k]).map((k) => l + ": " + k));
       });
       assert.deepEqual(missing, [], "every string has its translations");
 

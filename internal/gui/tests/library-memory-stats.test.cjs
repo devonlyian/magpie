@@ -90,6 +90,7 @@ const words = {
   "zh-TW": { bar: "長條圖", line: "折線圖", names: ["建立率", "召回率", "更新率", "清理率"], recallAbout: /至少找到一則記憶的比例/, subs: [/7/, /8 次搜尋中找到 6 次/, /更新 3 次/, /清理 4 則/], searches: /Agent 搜尋/, since: /開始統計/ },
   ja: { bar: "棒グラフ", line: "折れ線グラフ", names: ["作成率", "リコール率", "更新率", "整理率"], recallAbout: /1件以上見つかった割合/, subs: [/7/, /8 回の検索中 6 回ヒット/, /3 回更新/, /4 件整理/], searches: /エージェントの検索/, since: /から集計/ },
   de: { bar: "Balkendiagramm", line: "Liniendiagramm", names: ["Neuzugänge", "Trefferquote", "Aktualisierungsrate", "Aufräumrate"], recallAbout: /mindestens eine Erinnerung gefunden/, subs: [/7 neue/, /6 von 8 Suchen/, /3 aktualisiert/, /4 aufgeräumt/], searches: /Suchen von Agenten/, since: /Gezählt seit/ },
+  ko: { bar: "막대 차트", line: "꺾은선 차트", names: ["생성 빈도", "검색 성공률", "업데이트 비율", "정리 비율"], recallAbout: /결과가 하나 이상 나온 비율/, subs: [/7개 추가/, /검색 8건 중 6건/, /3건 업데이트됨/, /4건 정리됨/], searches: /에이전트 검색/, since: /부터 집계/ },
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
@@ -105,7 +106,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await t.test(`${lang} ${width}`, async () => {
         const w = words[lang];
         // what was made is an average a day; the rest share of the memories in use
-        const values = ["1" + { en: "new/day", zh: "条/天", "zh-TW": "則/天", ja: "件/日", de: "/Tag" }[lang], "75%", "15%", "20%"];
+        const values = ["1" + { en: "new/day", zh: "条/天", "zh-TW": "則/天", ja: "件/日", de: "/Tag", ko: "개/일" }[lang], "75%", "15%", "20%"];
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
         await ctx.addInitScript(() => { try { localStorage.setItem("magpie.libTab", "memory"); } catch {} });
         const page = await ctx.newPage();
