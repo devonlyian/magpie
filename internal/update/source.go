@@ -6,8 +6,9 @@ import (
 	"github.com/yetone/magpie/internal/settings"
 )
 
+// PersonalReleaseRepo is the GitHub repository for Korean macOS releases.
 const (
-	personalReleaseRepo = "devonlyian/magpie"
+	PersonalReleaseRepo = "devonlyian/magpie"
 	personalTagPrefix   = "ko-v"
 )
 
@@ -20,7 +21,7 @@ func PersonalRelease() bool { return personalReleaseKey != "" }
 
 func githubReleaseRepo() string {
 	if PersonalRelease() {
-		return personalReleaseRepo
+		return PersonalReleaseRepo
 	}
 	return releaseRepo
 }

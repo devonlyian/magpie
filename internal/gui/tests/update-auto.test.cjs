@@ -43,6 +43,11 @@ function settingsPayload(lang, ctl) {
   // as the backend sends them: left out while they are their defaults
   if (ctl.off) s.noAutoUpdate = true;
   if (ctl.every) s.updateEvery = ctl.every;
+  if (ctl.fork) {
+    s.personalReleaseRepo = "devonlyian/magpie";
+    s.updateSource = "site";
+    s.updateChannel = "stable";
+  }
   return s;
 }
 
@@ -96,6 +101,23 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
   test(engine + ": automatic updates and how often", async (t) => {
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
     t.after(() => browser.close());
+    await t.test("Korean releases show the fork and its Ed25519 verification", async () => {
+      const page = await browser.newPage();
+      t.after(() => page.close());
+      await page.route("**/*", server("ko", { fork: true }));
+      await watchSettingsReads(page);
+      await page.goto("http://magpie.test/?view=settings");
+      await settingsDrawn(page);
+      await openPart(page, "about");
+      const source = page.locator("#updateSourceRow code", { hasText: "devonlyian/magpie" });
+      await source.waitFor();
+      await page.locator(".update-mirror-row code", { hasText: "github.com" }).waitFor();
+      const trust = page.locator(".update-auto-row .update-trust");
+      await trust.first().waitFor({ state: "attached" });
+      assert.match(await trust.first().textContent(), /ed25519/);
+      assert.equal(await trust.count(), 1);
+      assert.equal(await page.locator("#updateSourcePick, .update-channel-row").count(), 0);
+    });
     for (const lang of ["en", "zh"]) {
       const w = words[lang];
       await t.test(lang + ": on every 6 h by default; the interval and the switch are saved", async () => {
