@@ -93,10 +93,10 @@ mkdir -m 700 "$key_dir"
 (umask 077; set -o noclobber; openssl genpkey -algorithm ED25519 > "$key")
 ```
 
-별도 체크아웃에서 배포할 커밋을 빌드합니다. 아래 `key`에는 보관 중인 개인 키 경로를, `commit`에는 포크에 푸시된 빌드 커밋을 지정합니다. `out`은 아직 존재하지 않는 디렉터리여야 합니다.
+별도 체크아웃에서 배포할 커밋을 빌드합니다. `version`에는 한국어 빌드의 기반이 된 원본 Magpie 릴리스에서 `v`를 뺀 버전 번호를 사용합니다. 예를 들어 원본 태그가 `v0.1.5140`이면 앱 버전은 `0.1.5140`, 포크 릴리스 태그는 `ko-v0.1.5140`입니다. 아래 `key`에는 보관 중인 개인 키 경로를, `commit`에는 포크에 푸시된 빌드 커밋을 지정합니다. `out`은 아직 존재하지 않는 디렉터리여야 합니다.
 
 ```sh
-version=1.0.0
+version=0.1.5140
 out="/tmp/magpie-ko-$version"
 bash build/darwin/release-ko.sh "$version" "$key" "$out"
 gh release create "ko-v$version" "$out"/magpie-darwin-*.zip \
