@@ -62,7 +62,7 @@ const KEYS = ["Hide accounts", "Accounts hidden", "Mask the accounts on every pa
 const BTNS = { routing: "#rtMask", usage: "#usageMask", providers: "#pvMask" };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+  for (const lang of ["en", "zh", "zh-TW", "ja", "de", "ko"]) {
     for (const width of [1000, 420]) {
       // stored: what an earlier version left, [maskEmails, maskProviders]
       const launch = async (t, stored = [null, null]) => {
@@ -175,9 +175,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const header = page.locator(".row.provider", { hasText: "Relay" }).first().locator(".key");
         const readKeys = () => page.evaluate(() => document.body.innerText + "\n" + [...document.querySelectorAll("[title]")].map((e) => e.title).join("\n"));
         assert.ok((await readKeys()).includes(KEY_VALUES[3]), `${KEY_VALUES[3]} should be visible before masking`);
+        if (lang === "ko") assert.match(await page.locator("#pvMask").getAttribute("title"), /API 키를 가립니다/);
 
         await page.locator("#pvMask").click();
         await page.waitForFunction(() => document.querySelector("#pvMask")?.getAttribute("aria-pressed") === "true");
+        if (lang === "ko") assert.match(await page.locator("#pvMask").getAttribute("title"), /API 키가 가려집니다/);
         await page.waitForFunction(() => document.querySelector(".row.provider .key .pii"));
         assert.ok(!(await readKeys()).includes(KEY_VALUES[3]), "provider header key is masked");
         assert.ok((await header.getAttribute("title")).includes("•"), "provider header tooltip is masked");

@@ -6075,7 +6075,7 @@ magpie.strings({
     "{agent} has no environment settings magpie can write": "{agent}에는 magpie가 기록할 수 있는 환경 설정이 없습니다.",
     "An environment variable is set for an agent every time it runs: a proxy, an API base URL. Add it once and magpie writes it into each agent you pick, in that agent's own settings.": "환경 변수는 에이전트가 실행될 때마다 설정되며, 프록시나 API 기본 URL을 지정하는 데 사용할 수 있습니다. 한 번 추가하면 magpie가 선택한 각 에이전트의 설정에 기록합니다.",
     "No environment variables in the library yet": "라이브러리에 환경 변수가 없습니다.",
-    "Add one, and pick the agents that get it.": "환경 변수를 추가하고 적용할 에이전트를 선택하세요.",
+    "Add one, and pick the agents that get it.": "항목을 추가하고 적용할 에이전트를 선택하세요.",
     "＋ Add an environment variable": "＋ 환경 변수 추가",
     "＋ Add environment variable": "＋ 환경 변수 추가",
     "New environment variable": "새 환경 변수",
@@ -6599,6 +6599,6 @@ magpie.strings({
     "Counted from {date}; the days before are dated by the memories' own files.": "{date}부터 집계합니다. 그 이전 내역은 메모리 파일에 기록된 날짜를 기준으로 표시합니다.",
     "Dated by the memories' own files until counting begins.": "집계가 시작되기 전까지는 메모리 파일에 기록된 날짜를 기준으로 표시합니다.",
     "Memory activity": "메모리 활동",
-    "new / day": "일일 추가 수",
+    "new / day": "개/일",
   },
 });

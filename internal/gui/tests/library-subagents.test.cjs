@@ -134,7 +134,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "chromium" }));
     t.after(() => browser.close());
 
-    for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+    for (const lang of ["en", "zh", "zh-TW", "ja", "de", "ko"]) {
       await t.test(lang, async () => {
         const w = (key, vars) => tr(lang, key, vars);
         const state = { subagents: [{ ...sa("reviewer", LONG, "You review code.\n\nReport bugs only.", ["tdd"], ["github"], ["claude", "codex"]), path: FILE, fileError: BAD }] };

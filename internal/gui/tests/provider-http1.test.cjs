@@ -61,7 +61,7 @@ function serve(lang, posts) {
 const strings = ["HTTP version", "HTTP/1.1 only"];
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+  for (const lang of ["en", "zh", "zh-TW", "ja", "de", "ko"]) {
     for (const width of [1100, 420]) {
       const open = async (t, name) => {
         const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));

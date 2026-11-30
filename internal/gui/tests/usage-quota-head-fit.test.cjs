@@ -1,6 +1,6 @@
 // Run with Node's test runner and Playwright on the module path; see README.md.
-// #8175: the Usage page's Allowances head fits a 420px desktop window in all
-// five languages, with and without Used/Left; the Cards/Table switch and its
+// #8175: the Usage page's Allowances head fits a 420px desktop window in every
+// app language, with and without Used/Left; the Cards/Table switch and its
 // neighboring buttons stay visible and usable. The API is faked here.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -62,7 +62,7 @@ async function geometry(page, at) {
 }
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+  for (const lang of ["en", "zh", "zh-TW", "ja", "de", "ko"]) {
     for (const width of [900, 420]) {
       for (const [variant, quota] of [["balance only", balance], ["with Used/Left", withUsedLeft]]) {
         test(`${engine} ${lang} ${width}px ${variant}: Allowances controls fit and respond`, async (t) => {
