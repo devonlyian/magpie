@@ -197,8 +197,9 @@ func (q Provider) detectOne(proto Protocol, m string, wait time.Duration) (Detec
 		}
 	}
 	return d, func(ctx context.Context) Result {
-		u, body := tiny(k, proto, UpstreamName(q, m))
-		ctx, b := k.tested(ctx, u, body)
+		sent := UpstreamName(q, m)
+		u, body := tiny(ctx, k, proto, sent)
+		ctx, b := k.tested(ctx, sent, u, body)
 		return probe(ctx, k, proto, u, b, m, wait)
 	}
 }
@@ -207,8 +208,7 @@ func (q Provider) detectOne(proto Protocol, m string, wait time.Duration) (Detec
 // pasted whole is cut to its root) the smallest question for model, or
 // the one p is asked with when none is given, and says how it answered.
 func (p Provider) DetectDecide(ctx context.Context, model string) Detection {
-	p.Decide = strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(p.Decide), "/"), "/systemone")
-	p.Decide = WithScheme(p.Decide, "https")
+	p.Decide = DecideBase(WithScheme(p.Decide, "https"))
 	if model = strings.TrimSpace(model); model == "" {
 		model = p.Jev()
 	}
@@ -226,6 +226,9 @@ func (p Provider) DetectDecide(ctx context.Context, model string) Detection {
 	d.Millis = time.Since(t0).Milliseconds()
 	if err != nil {
 		d.Error = err.Error()
+		if de := (*DecideError)(nil); errors.As(err, &de) {
+			d.Status = de.Status
+		}
 		return d
 	}
 	d.OK, d.Status = true, 200

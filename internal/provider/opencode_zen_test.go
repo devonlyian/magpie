@@ -79,11 +79,11 @@ func TestOpenCodeGoOwnFreeModelsAreNotZens(t *testing.T) {
 }
 
 // The Test button's probe of a free model is streamed and offers
-// OpenCode's five core tools, each in the protocol's own tool shape.
+// OpenCode's tools, each in the protocol's own tool shape.
 func TestZenFreeProbe(t *testing.T) {
 	for proto, key := range map[Protocol]string{Chat: "function", Responses: "name", Anthropic: "input_schema"} {
 		var m map[string]any
-		if err := json.Unmarshal([]byte(zenFreeProbe(proto, `{"model":"x-free","max_tokens":1}`)), &m); err != nil {
+		if err := json.Unmarshal([]byte(zenFreeProbe(proto, `{"model":"x-free","max_tokens":1}`, "")), &m); err != nil {
 			t.Fatal(err)
 		}
 		tools, _ := m["tools"].([]any)
@@ -212,13 +212,13 @@ func TestOpenCodeFreeURL(t *testing.T) {
 		}
 	}
 	p, _ := FromPreset("opencode-zen")
-	if url, _ := tiny(p, Responses, "muse-spark-1.3-contributor-free"); url != "https://opencode.ai/inference/openai/v1/responses" {
+	if url, _ := tiny(context.Background(), p, Responses, "muse-spark-1.3-contributor-free"); url != "https://opencode.ai/inference/openai/v1/responses" {
 		t.Fatalf("probe %s", url)
 	}
-	if url, _ := tiny(p, Anthropic, "claude-free"); url != "https://opencode.ai/inference/anthropic/v1/messages" {
+	if url, _ := tiny(context.Background(), p, Anthropic, "claude-free"); url != "https://opencode.ai/inference/anthropic/v1/messages" {
 		t.Fatalf("Messages probe %s", url)
 	}
-	if url, _ := tiny(p, Responses, "gpt-5.5"); url != "https://opencode.ai/zen/v1/responses" {
+	if url, _ := tiny(context.Background(), p, Responses, "gpt-5.5"); url != "https://opencode.ai/zen/v1/responses" {
 		t.Fatalf("paid probe %s", url)
 	}
 }

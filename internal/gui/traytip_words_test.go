@@ -63,6 +63,7 @@ func TestPluginWindowWordsSaidInEveryLanguage(t *testing.T) {
 		"Neurons/day (free allowance)", // cloudflare-workers-ai
 		"AI Q&A",                       // orcaterm
 		"5 hours", "7 days",
+		"Spending limit", // a ChatGPT workspace seat's (provider.CodexSpendLimit, #8431)
 	}
 	for _, lang := range []string{"zh", "zh-TW", "ja", "de", "ko"} {
 		for _, w := range words {

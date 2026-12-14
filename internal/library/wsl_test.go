@@ -297,7 +297,7 @@ func TestWSLMagpieImage(t *testing.T) {
 
 // magpie's other built-in MCP servers (search, artifacts, browser, vision,
 // memory, sessions) run through WSL's interop by their distro binary path
-// too, keeping their own subcommand arguments without --wsl/--home (#7696).
+// too, with the distro passed to Artifacts and Vision so they can read Linux paths.
 func TestWSLMagpieBuiltinServers(t *testing.T) {
 	h := wslSandbox(t)
 	probed := 0
@@ -327,6 +327,7 @@ func TestWSLMagpieBuiltinServers(t *testing.T) {
 		{"magpie-memory", "memory"},
 		{"magpie-sessions", "sessions"},
 		{"magpie-settings", "settings"},
+		{"magpie-mailbox", "mailbox"},
 		{"magpie-api", "api"},
 	} {
 		srv := Server{
@@ -350,18 +351,29 @@ func TestWSLMagpieBuiltinServers(t *testing.T) {
 	for _, want := range []string{
 		"[mcp_servers.magpie-search]",
 		"[mcp_servers.magpie-artifacts]",
+		"[mcp_servers.magpie-vision]",
 		`command = "/mnt/d/tools/Magpie/magpie-windows-amd64.exe"`,
 		`args = ["mcp", "search"]`,
-		`args = ["mcp", "artifacts"]`,
+		`args = ["mcp", "artifacts", "--wsl", "Ubuntu-24.04"`,
+		`args = ["mcp", "vision", "--wsl", "Ubuntu-24.04"`,
 		`WSLENV = "MAGPIE_GATEWAY"`,
 	} {
 		if !strings.Contains(codex, want) {
 			t.Errorf("codex@wsl config.toml missing %s:\n%s", want, codex)
 		}
 	}
-	if strings.Contains(codex, "--wsl") || strings.Contains(codex, "--home") {
-		t.Errorf("non-image built-in server unexpectedly got --wsl/--home:\n%s", codex)
+	if strings.Count(codex, "--wsl") != 2 {
+		t.Errorf("only Artifacts and Vision need the distro:\n%s", codex)
 	}
+	ok(t)(SetMCPHub(true))
+	codex = read(t, filepath.Join(h, ".codex/config.toml"))
+	for _, sub := range []string{"artifacts", "vision"} {
+		if !strings.Contains(codex, "[mcp_servers.magpie-"+sub+"]") ||
+			!strings.Contains(codex, `args = ["mcp", "`+sub+`", "--wsl", "Ubuntu-24.04"`) {
+			t.Errorf("%s lost its WSL command when the router was enabled:\n%s", sub, codex)
+		}
+	}
+	ok(t)(SetMCPHub(false))
 	claude := read(t, filepath.Join(h, ".claude.json"))
 	if !strings.Contains(claude, `"/mnt/d/tools/Magpie/magpie-windows-amd64.exe"`) || !strings.Contains(claude, `"magpie-artifacts"`) {
 		t.Errorf("claude@wsl .claude.json missing translated built-in servers:\n%s", claude)
@@ -509,6 +521,63 @@ func TestWSLStoppedListedAndQueued(t *testing.T) {
 	}
 	if v := viewOf(t, wslCodex); v == nil || v.Asleep != "" {
 		t.Errorf("Codex once running: %+v", v)
+	}
+}
+
+func TestHubReachabilityRejectsTakenEntryForStoppedWSL(t *testing.T) {
+	const distro = "Ubuntu-24.04"
+	h := wslSandbox(t)
+	ref := Server{Name: "docs", Transport: "sse", URL: "https://example.com/sse"}
+	direct := Server{Name: "local", Transport: "stdio", Command: "echo", Hub: HubDirect}
+	ok(t)(SaveServer("", ref))
+	ok(t)(SaveServer("", direct))
+	ok(t)(SetMCPHub(true))
+	ok(t)(SaveServer("", Server{Name: HubEntry, Transport: "stdio", Command: "magpie-mcp", Hub: HubDirect}))
+
+	agent.StopFakeWSL(distro)
+	root := filepath.Dir(filepath.Dir(h))
+	away := root + ".away"
+	if err := os.Rename(root, away); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Rename(away, root); err != nil {
+			t.Errorf("restore stopped WSL fixture: %v", err)
+		}
+	})
+	runs := agent.FakeWSLRuns(distro)
+
+	l, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := reachNow(l)
+	if r.shapes[wslCodex] == nil {
+		t.Fatal("stopped WSL Codex has no cached MCP shape")
+	}
+	if r.takes(wslCodex, &ref) {
+		t.Fatal("stopped WSL Codex can take a router server after the library takes the magpie entry name")
+	}
+	if !r.takes(wslCodex, &direct) {
+		t.Fatal("stopped WSL Codex cannot take a directly supported server")
+	}
+	if view := viewOf(t, wslCodex); view == nil || view.Hub != hubTaken {
+		t.Fatalf("stopped WSL view does not report the known router entry conflict: %+v", view)
+	}
+
+	ok(t)(EveryServerAgents([]string{wslCodex}, true))
+	l, err = load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(l.server("docs").Agents, wslCodex) {
+		t.Errorf("Turn all selected docs through a router entry that cannot be written: %v", l.server("docs").Agents)
+	}
+	if !slices.Contains(l.server("local").Agents, wslCodex) {
+		t.Errorf("Turn all omitted the directly supported server: %v", l.server("local").Agents)
+	}
+	if n := agent.FakeWSLRuns(distro); n != runs {
+		t.Errorf("reachability woke the stopped distro: ran %d additional commands", n-runs)
 	}
 }
 

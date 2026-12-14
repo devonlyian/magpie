@@ -48,6 +48,9 @@ func writeVendorErrorFrom(w http.ResponseWriter, proto, upstream provider.Protoc
 	told := upstreamTold(p.Name, res.StatusCode, res.Header, body, msg, p.IsPlugin())
 	if h := holdOf(w); h != nil {
 		h.retellAs(msg, told)
+		if bodyArrivalTimeout(res.StatusCode, body) {
+			h.arrivalError = append([]byte(nil), body...)
+		}
 		// the agent's shape drops WorkBuddy's code, which says whether
 		// another member may answer (wbModelState, #8096)
 		h.modelState = h.modelState || wbModelState(p, res.StatusCode, body)
@@ -67,8 +70,8 @@ func writeKeptError(w http.ResponseWriter, proto, upstream provider.Protocol, p 
 	if shape == 0 || errorShape(upstream) != shape || !json.Valid(b) {
 		return 0, false
 	}
-	said := gjson.GetBytes(b, "error.message")
-	if said.Type != gjson.String || !gjson.GetBytes(b, "error").IsObject() {
+	said := topGet(b, "error").Get("message")
+	if said.Type != gjson.String || !topGet(b, "error").IsObject() {
 		return 0, false
 	}
 	status := res.StatusCode
@@ -136,7 +139,7 @@ func setErrorField(b []byte, name string, v any) []byte {
 		out = append(out, val...)
 		return append(out, b[f.Index+len(f.Raw):]...)
 	}
-	obj := gjson.GetBytes(b, "error")
+	obj := topGet(b, "error")
 	if !obj.IsObject() || obj.Index <= 0 {
 		return b
 	}

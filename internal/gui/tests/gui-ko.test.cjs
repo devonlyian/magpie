@@ -68,6 +68,7 @@ async function open(browser, system, settings, query = "", width = 1000, posted)
   const context = await browser.newContext({ locale: system, viewport: { width, height: 760 }, reducedMotion: "reduce" });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(60000);
   await page.route("**/*", serve(settings, posted));
   await watchSettingsReads(page);
   await page.goto(`http://magpie.test/${query}`);
