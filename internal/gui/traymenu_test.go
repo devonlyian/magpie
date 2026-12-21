@@ -34,6 +34,7 @@ func TestTrayMenuLabels(t *testing.T) {
 		{"", func() string { return "de_AT.UTF-8" }, "de"},
 		{"ko", enSys, "ko"},
 		{"system", func() string { return "ko-KR" }, "ko"},
+		{"", func() string { return "ko_KR.UTF-8" }, "ko"},
 		{"zh-TW", enSys, "zh-TW"},
 		{"system", func() string { return "zh-Hant-TW" }, "zh-TW"},
 		{"system", func() string { return "zh-TW" }, "zh-TW"},

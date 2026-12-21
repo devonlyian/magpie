@@ -108,6 +108,20 @@ import (
 // a deferred block there (or a tool_definition in a tool_result, the newer
 // ToolSearch answer) marks the deferred blocks refused. A message N with
 // neither is over something else, and the 400 goes back as it came.
+//
+// An Anthropic endpoint that bridges to Gemini maps every system block,
+// a {role: "system"} message's too, onto Gemini's systemInstruction, which
+// holds text alone, and refuses any other block there in words that name
+// no message: "GenAI systemInstruction can only represent text system
+// blocks" (angin_Lv on X, two relays, Claude Code's advisor: a system
+// message of its instructions and a tool_addition naming advisor). A
+// refusal saying system blocks are text only, while a system message as
+// sent holds a deferred block, marks the deferred blocks refused
+// (withoutDeferredTools: a definition carried inline joins the tools, the
+// system text stays where it was); one holding another block marks system
+// messages refused, which go on top as their text alone (withSystemOnTop).
+// Such a bridge may answer with a 500 as well as a 400, so a 500 in those
+// words is read too (forward).
 
 // The refusals, remembered in unfit under the provider's id as betas are.
 const (
@@ -144,7 +158,24 @@ var (
 	// any refusal naming a message by its index: "messages.1: system content
 	// must contain at least one block", "messages[1].content…"
 	turnRefused = lazyre.New(`\bmessages(?:\.(\d+)|\[(\d+)\])`)
+	// system blocks refused as other than text, naming no block: "GenAI
+	// systemInstruction can only represent text system blocks"
+	systemTextOnly = lazyre.New(`(?i)\b(?:can only|must|only)\b[^\n{}]{0,40}\btext\b[^\n{}]{0,20}\bsystem\b|\bsystem\b[^\n{}]{0,60}\b(?:can only|must|only)\b[^\n{}]{0,40}\btext\b`)
+	// a bridge to Gemini cannot enforce Anthropic's tool_choice.disable_parallel_tool_use
+	// ("GenAI functionCallingConfig cannot enforce Anthropic disable_parallel_tool_use",
+	// #10879), or a relay rejects the field in schema validation
+	disableParallelRefused = lazyre.New(`(?i)\b(?:cannot enforce|unsupported|not supported|unknown|invalid|unexpected|not allowed|not permitted|does ?n[o']t support|cannot|can't)\b[^\n{}]{0,60}\bdisable_parallel_tool_use\b|\bdisable_parallel_tool_use\b:?[^\n{}]{0,60}\b(?:extra inputs are not permitted|not supported|unsupported|not allowed|not permitted|invalid|cannot)`)
 )
+
+// shapeDisableParallel is the unfit key for a model whose Anthropic endpoint
+// refuses tool_choice.disable_parallel_tool_use (#10879), scoped to the model
+// so a mixed relay keeps the field for genuine Claude models.
+func shapeDisableParallel(model string) string {
+	if model == "" {
+		return "shape:tool_choice.disable_parallel_tool_use"
+	}
+	return "shape:tool_choice.disable_parallel_tool_use\x00" + strings.ToLower(model)
+}
 
 // knownDisplay is a thinking.display every Anthropic endpoint has taken.
 func knownDisplay(d string) bool { return d == "summarized" || d == "omitted" }
@@ -190,6 +221,9 @@ func (s *Server) refuseShapes(p provider.Provider, errBody, body []byte) bool {
 	if safeguardsRefused.Match(errBody) && topGet(body, "safeguards").Exists() {
 		mark(shapeSafeguards)
 	}
+	if disableParallelRefused.Match(errBody) && hasDisableParallel(body) {
+		mark(shapeDisableParallel(modelOf(body)))
+	}
 	if deferredRefused.Match(errBody) && hasDeferredTools(body) {
 		mark(shapeDeferred)
 	}
@@ -226,6 +260,17 @@ func (s *Server) refuseShapes(p provider.Provider, errBody, body []byte) bool {
 			mark(shapeDeferred)
 		}
 	}
+	// a system block refused as other than text, in words naming no
+	// message (a Gemini bridge's "GenAI systemInstruction can only
+	// represent text system blocks"): what a system message as sent holds
+	if systemTextOnly.Match(errBody) {
+		deferred, other := systemBlocks(s.sentShapes(p, body))
+		if deferred {
+			mark(shapeDeferred)
+		} else if other {
+			mark(shapeTurnSystem)
+		}
+	}
 	// any other refusal naming a message that is a system one as sent, in
 	// whatever words ("messages.1: system content must contain at least one
 	// block", esc4u_official on X, over the empty one that carries a turn's
@@ -256,6 +301,30 @@ func (s *Server) sentShapes(p provider.Provider, body []byte) []byte {
 		sent = withToolsDeclared(sent)
 	}
 	return sent
+}
+
+// systemBlocks says what of other than text body's system messages hold:
+// a deferred-tool block (deferred), or any other (other).
+func systemBlocks(body []byte) (deferred, other bool) {
+	if !bodyHas(body, `"system"`) {
+		return false, false
+	}
+	getIn(body, "messages").ForEach(func(_, m gjson.Result) bool {
+		if m.Get("role").String() != "system" {
+			return true
+		}
+		m.Get("content").ForEach(func(_, b gjson.Result) bool {
+			switch typ := b.Get("type").String(); {
+			case deferredBlock(typ):
+				deferred = true
+			case typ != "text":
+				other = true
+			}
+			return true
+		})
+		return true
+	})
+	return deferred, other
 }
 
 // msgRefs is a message with a tool_result holding a tool_reference.
@@ -297,6 +366,9 @@ func (s *Server) withoutRefusedShapes(p provider.Provider, body []byte) []byte {
 	}
 	if !s.fits(p.ID, shapeSafeguards, provider.Anthropic) && topGet(body, "safeguards").Exists() {
 		body = withoutFields(body, "safeguards")
+	}
+	if hasDisableParallel(body) && !s.fits(p.ID, shapeDisableParallel(modelOf(body)), provider.Anthropic) {
+		body = withoutDisableParallel(body)
 	}
 	if !s.fits(p.ID, shapeThinking, provider.Anthropic) {
 		body = withoutFields(body, "thinking")
@@ -1127,4 +1199,35 @@ func withToolsDeclared(body []byte) []byte {
 // behind a 422 "Endpoint is unavailable.".
 func deferredOutUpFront(p provider.Provider, to provider.Protocol, body []byte) bool {
 	return isKimi(p, to) || isDeepSeekAnthropic(p, to) || p.IsOpenCode() && strings.Contains(strings.ToLower(modelOf(body)), "deepseek")
+}
+
+// hasDisableParallel reports whether body's top-level tool_choice carries
+// disable_parallel_tool_use.
+func hasDisableParallel(body []byte) bool {
+	return bodyHas(body, `"disable_parallel_tool_use"`) && topGet(body, "tool_choice").Get("disable_parallel_tool_use").Exists()
+}
+
+// withoutDisableParallel is body with tool_choice.disable_parallel_tool_use
+// removed, leaving tool_choice's type and name intact (#10879).
+func withoutDisableParallel(body []byte) []byte {
+	if !bodyHas(body, `"disable_parallel_tool_use"`) {
+		return body
+	}
+	return rewriteTopMember(body, "tool_choice", func(raw []byte) ([]byte, bool) {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.UseNumber()
+		var tc map[string]any
+		if dec.Decode(&tc) != nil || tc == nil {
+			return nil, false
+		}
+		if _, ok := tc["disable_parallel_tool_use"]; !ok {
+			return nil, false
+		}
+		delete(tc, "disable_parallel_tool_use")
+		out, err := marshalPlain(tc)
+		if err != nil {
+			return nil, false
+		}
+		return out, true
+	})
 }

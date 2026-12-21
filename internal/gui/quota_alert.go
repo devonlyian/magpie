@@ -181,6 +181,7 @@ func alertClockDe(at, now time.Time) string {
 	return at.Format("2.1. um 15:04")
 }
 
+// alertWindowKo is a window's name in Korean, as alertWindowZh.
 func alertWindowKo(name string) string {
 	if m := hoursName.FindStringSubmatch(name); m != nil {
 		return m[1] + "시간"
@@ -199,6 +200,7 @@ func alertWindowKo(name string) string {
 	return name
 }
 
+// alertClockKo is provider.ResetClock in Korean.
 func alertClockKo(at, now time.Time) string {
 	loc := settings.Location()
 	at, now = at.In(loc), now.In(loc)
@@ -318,7 +320,7 @@ func reminderText(lang string, a provider.QuotaAlert, now time.Time) string {
 		n := strconv.FormatFloat(math.Round(a.Amount*100)/100, 'f', -1, 64)
 		if u := a.Unit; u != "" {
 			if u == "credits" {
-				u = map[string]string{"zh": "积分", "zh-TW": "點數", "ja": "クレジット", "de": "Credits"}[lang]
+				u = map[string]string{"zh": "积分", "zh-TW": "點數", "ja": "クレジット", "de": "Credits", "ko": "크레딧"}[lang]
 				if u == "" {
 					u = "credits"
 				}
@@ -334,6 +336,8 @@ func reminderText(lang string, a provider.QuotaAlert, now time.Time) string {
 			return fmt.Sprintf("%sが %s 残っています、%s に期限切れになります", alertWin(a, alertWindowJa), n, alertClockJa(at, now))
 		case "de":
 			return fmt.Sprintf("%s: noch %s übrig, verfällt %s", alertWin(a, alertWindowDe), strings.Replace(n, ".", ",", 1), alertClockDe(at, now))
+		case "ko":
+			return fmt.Sprintf("%s %s 남음, %s에 만료. 그 전에 사용하세요", alertWin(a, alertWindowKo), n, alertClockKo(at, now))
 		}
 		return fmt.Sprintf("%s: %s left, expiring %s — use it before then", a.Window, n, provider.ResetClock(at, now))
 	}

@@ -12,10 +12,11 @@
 //                          the same for the Daily channel: the newest release
 //                          with a green CI run and all its files, picked once
 //                          a day at 20:00 UTC ("The Daily channel" below)
-//   /api/notes?after=&upto=&limit=&tables= {releases: [{version, notes, url, published}]}, newest
+//   /api/notes?after=&upto=&limit=&tables=&areas= {releases: [{version, notes, url, published}]}, newest
 //                          first: what changed since the version an app last ran;
 //                          tables as bullets for an app from before it drew them
-//                          (TABLES_FROM), unless it says tables=1
+//                          (TABLES_FROM), unless it says tables=1; area headings
+//                          (### Routing, notes.mjs) taken out unless it says areas=1
 //                          Both take ?lang=zh for the notes in Chinese, where a
 //                          release has them (below its <!-- lang:zh --> marker);
 //                          any other lang, or none, is the English alone.
@@ -80,6 +81,10 @@
 //                          liking them (libshares.js); /r/<id> is a rule's
 //                          page only for a 12-letter id, so the PostHog
 //                          relay's /r/ paths below are not reached
+//   /p/<spec>, /plugin?name=<spec>
+//                          shared plugin landing page (pluginpage.js): opens
+//                          magpie://plugin?name=<spec> automatically and shows
+//                          the plugin's details with Open in magpie / Download
 //
 // Everything else is the static site in public/.
 
@@ -88,11 +93,13 @@ import { PARTNERS } from "./partners.js";
 import { SPONSORS } from "./sponsors.js";
 import { serve as serveFile, held, onR2, mirror, githubFile } from "./files.js";
 import { handle as pluginStats, prune as prunePlugins } from "./pluginstats.js";
+import { page as pluginPage } from "./pluginpage.js";
 import { api as shareAPI, page as sharePage, content as shareContent, prune as pruneShares, CONTENT as SHARE_HOST } from "./shares.js";
 import { api as groupAPI, page as groupPage, prune as pruneGroups } from "./groups.js";
 import { api as libraryAPI, page as libraryPage, prune as pruneLibrary } from "./libshares.js";
 import { api as liveAPI, ShareLive } from "./live.js";
 import { page as cardPage, ogImage as cardPicture, deckPage } from "./cards.js";
+import { withoutAreas } from "./notes.mjs";
 
 // each shared page's data and room (live.js)
 export { ShareLive };
@@ -160,6 +167,10 @@ export default {
       const got = (await cardPicture(req, env, ctx)) || (await cardPage(req, env, ctx));
       if (got) return got;
     }
+    if (url.pathname === "/p" || url.pathname.startsWith("/p/") || url.pathname === "/plugin" || url.pathname === "/plugin/") {
+      const got = await pluginPage(req, env, ctx, { tagged: () => taggedData(ctx).then((r) => r?.data || null) });
+      if (got) return got;
+    }
     if (url.pathname === "/api/plugins/tagged") return taggedPlugins(ctx);
     if (url.pathname === "/api/plugins/readme") return pluginReadme(ctx, url.searchParams.get("name"));
     if (url.pathname.startsWith("/api/plugins/")) {
@@ -213,9 +224,12 @@ export default {
       const oldest = got.list.at(-1);
       const short = after ? !oldest || newer(oldest.version, after) : limit > 0 ? pick.length < limit : !pick.some((r) => r.version === upto);
       if (short && upto) pick = [...pick, ...(await fromLedger(env, oldest && oldest.version, after, upto, limit > 0 ? limit - pick.length : LEDGER_MOST))];
-      // an app from before tables gets each table's rows as bullets
-      const tables = drawsTables(after, upto, url.searchParams.has("tables"));
-      pick = pick.slice(0, limit > 0 ? limit : undefined).map((r) => ({ ...r, notes: tables ? inLang(r.notes, lang) : tablesAsLines(inLang(r.notes, lang)) }));
+      // an app from before tables gets each table's rows as bullets, and
+      // one that doesn't say areas=1 each entry under its kind with no
+      // area heading (notes.mjs withoutAreas)
+      const tables = drawsTables(after, upto, url.searchParams.has("tables")), areas = url.searchParams.has("areas");
+      const told = (md) => (areas ? md : withoutAreas(md));
+      pick = pick.slice(0, limit > 0 ? limit : undefined).map((r) => ({ ...r, notes: told(tables ? inLang(r.notes, lang) : tablesAsLines(inLang(r.notes, lang))) }));
       return json({ releases: pick }, 200, cacheFor(got));
     }
     if (url.pathname === "/api/icon") return icon(url.searchParams.get("url"));
@@ -487,19 +501,28 @@ export async function relay(req, url) {
 const WEB_ANALYTICS = `<script>if(!(navigator.doNotTrack=="1"||window.doNotTrack=="1"||navigator.globalPrivacyControl)){!function(t,e){var o,n,p,r;e.__SV||(window.posthog&&window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+" (stub)"},o="capture register unregister opt_out_capturing opt_in_capturing has_opted_out_capturing set_config".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);posthog.init("${POSTHOG_KEY}",{api_host:location.origin+"/r",ui_host:"https://us.posthog.com",persistence:"localStorage",person_profiles:"identified_only",capture_pageview:true,capture_pageleave:true,autocapture:true,enable_heatmaps:true,capture_dead_clicks:true,capture_exceptions:true,capture_performance:{web_vitals:true,network_timing:true},session_recording:{maskAllInputs:true,blockSelector:"[data-no-record]"},disable_surveys:true,respect_dnt:true})}</script>`;
 const BEACON = WEB_ANALYTICS;
 
-// The contributors page: its #wall gets the table credits-cli.mjs rendered
-// for that language at deploy. Without it (a deploy that couldn't build
-// it) the page keeps the line it is written with.
+// The contributors page: its #wall gets the lean head table credits-cli.mjs
+// rendered for that language at deploy (upgraded by wall.js with
+// /contributors/wall.json into a virtualized window). ?all=1 (or a deploy
+// that only has the full fragment) serves the complete static table.
 const WALL_PAGE = /^\/docs\/(?:(zh|ja)\/)?contributors(?:\.html)?$/;
 export async function withWall(res, env, url) {
   const m = url.pathname.match(WALL_PAGE);
   if (!m || !res.ok || !(res.headers.get("Content-Type") || "").startsWith("text/html")) return res;
+  const lang = m[1] || "en";
+  const wantAll = url.searchParams.get("all") === "1";
+  const tryPaths = wantAll ? [`/contributors/${lang}.html`] : [`/contributors/${lang}-head.html`, `/contributors/${lang}.html`];
   let table = "";
-  try {
-    const got = await env.ASSETS.fetch(new Request(new URL(`/contributors/${m[1] || "en"}.html`, url)));
-    if (got.ok) table = await got.text();
-  } catch {}
-  if (!table.includes("<table")) return res;
+  for (const p of tryPaths) {
+    try {
+      const got = await env.ASSETS.fetch(new Request(new URL(p, url)));
+      if (got.ok) {
+        const text = await got.text();
+        if (text.includes("<table")) { table = text; break; }
+      }
+    } catch {}
+  }
+  if (!table) return res;
   return new HTMLRewriter().on("#wall", { element: (el) => el.setInnerContent(table, { html: true }) }).transform(res);
 }
 
@@ -1615,9 +1638,9 @@ const TAGGED = [
   "https://raw.githubusercontent.com/magpie-community/plugins/dist/tagged.json",
   "https://cdn.jsdelivr.net/gh/magpie-community/plugins@dist/tagged.json",
 ];
-export async function taggedPlugins(ctx) {
+export async function taggedData(ctx) {
   const hit = await cached("tagged");
-  if (hit && Array.isArray(hit.plugins)) return json(hit, 200, { "Cache-Control": "public, max-age=600" });
+  if (hit && Array.isArray(hit.plugins)) return { data: hit, age: 600 };
   for (const u of TAGGED) {
     try {
       const res = await fetch(u, { headers: UA });
@@ -1626,13 +1649,18 @@ export async function taggedPlugins(ctx) {
       if (got.version !== 1 || !Array.isArray(got.plugins) || !got.plugins.length) continue;
       remember(ctx, "tagged", got, 600);
       remember(ctx, "tagged-good", got, KEEP);
-      return json(got, 200, { "Cache-Control": "public, max-age=600" });
+      return { data: got, age: 600 };
     } catch (e) {
       console.log("tagged", u, e);
     }
   }
   const good = await cached("tagged-good");
-  if (good && Array.isArray(good.plugins)) return json(good, 200, { "Cache-Control": "public, max-age=60" });
+  if (good && Array.isArray(good.plugins)) return { data: good, age: 60 };
+  return null;
+}
+export async function taggedPlugins(ctx) {
+  const got = await taggedData(ctx);
+  if (got) return json(got.data, 200, { "Cache-Control": `public, max-age=${got.age}` });
   return json({ error: "no list yet" }, 503, NO_STORE);
 }
 

@@ -70,7 +70,9 @@ type busyTry struct {
 func busy(status int, body []byte) bool {
 	switch {
 	case busyStatus(status):
-		return failure(status, body) == failOther && !protectionRefused(status, body) &&
+		_, refused := policyRefusal(body)
+		return failure(status, body) == failOther && !protectionRefused(status, body) && !refused &&
+			!historyRefused(status, body) &&
 			!bodyHas(body, didNotStream) &&
 			!bodyHas(body, cutVoidWords) &&
 			!queued(body)
@@ -137,9 +139,10 @@ func busyStatus(status int) bool {
 
 // noteBusy adds c to the members to ask again, once, with when its vendor
 // said it may be asked, or its rest for an overload ends. One whose
-// provider is never asked again in place (RetryInPlaceOff) isn't.
-func noteBusy(list []busyTry, c candidate, header http.Header) []busyTry {
-	if c.p.RetryInPlaceOff {
+// provider or reply rules out another try isn't, nor
+// one whose status the user's retry rules leave out (#10287).
+func noteBusy(list []busyTry, c candidate, status int, header http.Header) []busyTry {
+	if c.retryInPlaceOff() || rulesOf(c.p).leftOut(status) {
 		// never asked again: its failure is the agent's (#1421)
 		return list
 	}

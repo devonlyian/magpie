@@ -79,15 +79,41 @@ func longestPrefix(id string, slugs func(func(string) bool)) string {
 // of the ChatGPT account it last listed (models_cache.json, own), which
 // are this Codex version's and carry model_messages too, else its bundled
 // catalog's (bundled, instructions alone, whose model_messages may not be
-// the shape an older Codex reads). A routing group may hand a turn to any
-// model, and a model no entry matches is unknown to Codex: both get
-// Prompt, Codex's for an unknown model.
-func officialFor(own map[string]map[string]any, id string) (string, map[string]any) {
-	return officialIn(own, id, true)
+// the shape an older Codex reads). A routing group takes its members'
+// instructions (and model_messages) when every member resolves to the
+// same ones, so a group of one model on several providers runs on that
+// model's text; one that may hand a turn to different texts takes Prompt,
+// as a model no entry matches (unknown to Codex) does.
+func officialFor(own map[string]map[string]any, m catalog.Model) (string, map[string]any) {
+	if strings.HasPrefix(m.ID, "group/") {
+		return officialGroup(own, m.Members)
+	}
+	return officialIn(own, m.ID, true)
 }
 
-// officialIn is officialFor, with a GPT model past every entry Codex has
-// taking its generation's text only when newer is set.
+// officialGroup is officialFor for a routing group: the text and
+// model_messages every member resolves to, when they all resolve to the
+// same ones. Prompt and none when any two differ, and for a group with
+// no member ids (one of another magpie's list), as the group itself may
+// hand a turn to any of its members (#10198).
+func officialGroup(own map[string]map[string]any, members []string) (string, map[string]any) {
+	if len(members) == 0 {
+		return Prompt, nil
+	}
+	text, msgs := officialIn(own, members[0], true)
+	for _, id := range members[1:] {
+		t, ms := officialIn(own, id, true)
+		if t != text || !reflect.DeepEqual(ms, msgs) {
+			return Prompt, nil
+		}
+	}
+	return text, msgs
+}
+
+// officialIn is officialFor for one model id, with a GPT model past every
+// entry Codex has taking its generation's text only when newer is set.
+// A group/ id carries one model's id alone: officialFor resolves it by
+// its members, and Official (newer false) gives Prompt.
 func officialIn(own map[string]map[string]any, id string, newer bool) (string, map[string]any) {
 	if strings.HasPrefix(id, "group/") {
 		return Prompt, nil
@@ -148,6 +174,75 @@ func officialIn(own map[string]map[string]any, id string, newer bool) (string, m
 	return Prompt, nil
 }
 
+// bundledToolMode is the tool_mode of a slug in Codex's bundled catalog
+// (codex-rust-v0.172.0/models.json): every entry there except gpt-5.5
+// sets "code_mode_only". TestBundledIsCodexOwn checks this against the
+// fixture whenever Codex is updated.
+func bundledToolMode(slug string) string {
+	if _, ok := bundled()[slug]; !ok || slug == "gpt-5.5" {
+		return ""
+	}
+	return "code_mode_only"
+}
+
+// officialToolMode is the tool_mode official Codex sets on m's model (such
+// as "code_mode_only" on GPT-5.6+/GPT-6+ models), empty for models Codex
+// leaves unset or doesn't know (Claude, Gemini, DeepSeek, GPT-5.5, mixed
+// groups). Inheriting it keeps models trained on code mode (like
+// gpt-6.3-astra via a plugin or without a local models_cache.json) from
+// falling into deferred-namespace tool_search loops (#10188).
+func officialToolMode(own map[string]map[string]any, m catalog.Model) string {
+	if strings.HasPrefix(m.ID, "group/") {
+		if len(m.Members) == 0 {
+			return ""
+		}
+		tm := officialToolModeIn(own, m.Members[0])
+		if tm == "" {
+			return ""
+		}
+		for _, id := range m.Members[1:] {
+			if officialToolModeIn(own, id) != tm {
+				return ""
+			}
+		}
+		return tm
+	}
+	return officialToolModeIn(own, m.ID)
+}
+
+func officialToolModeIn(own map[string]map[string]any, id string) string {
+	if strings.HasPrefix(id, "group/") {
+		return ""
+	}
+	slug := strings.ToLower(id[strings.LastIndex(id, "/")+1:])
+	if s := longestPrefix(slug, maps.Keys(own)); s != "" {
+		tm, _ := own[s]["tool_mode"].(string)
+		return tm
+	}
+	if s := longestPrefix(slug, maps.Keys(bundled())); s != "" {
+		return bundledToolMode(s)
+	}
+	if s := sameGeneration(slug, func(yield func(string) bool) {
+		for k := range own {
+			if !yield(k) {
+				return
+			}
+		}
+		for k := range bundled() {
+			if !yield(k) {
+				return
+			}
+		}
+	}); s != "" {
+		if e, ok := own[s]; ok {
+			tm, _ := e["tool_mode"].(string)
+			return tm
+		}
+		return bundledToolMode(s)
+	}
+	return ""
+}
+
 // gptVersion reads a GPT slug as Codex's names have it, gpt-<major>,
 // optionally .<minor>, then -<variant> (gpt-6.2-astra: 6, 2, "astra";
 // gpt-6-sol: 6, 0, "sol").
@@ -160,7 +255,7 @@ var gptVersion = lazyre.New(`^gpt-(\d+)(?:\.(\d+))?-([a-z][a-z0-9-]*)$`)
 // later version or another generation. "" when there is none, or slug
 // isn't a GPT slug of that form.
 func sameGeneration(slug string, slugs func(func(string) bool)) string {
-	m := gptVersion.FindStringSubmatch(datedSuffix.ReplaceAllString(slug, ""))
+	m := gptVersion.FindStringSubmatch(catalog.TrimDated(slug))
 	if m == nil {
 		return ""
 	}
@@ -427,12 +522,12 @@ type model struct {
 	// tokens before the first word (#258); with it, they are named in
 	// tool_search's description and handed over when searched for,
 	// as Codex does for its own models. Magpie serves the search to
-	// any model as a function (gateway/toolsearch.go). Code mode and
-	// Responses Lite stay off: the one has the model write JavaScript
-	// against Codex's tools, the other moves the tools and
-	// instructions into the input, neither for a model not trained on
-	// them.
-	SearchTool bool `json:"supports_search_tool"`
+	// any model as a function (gateway/toolsearch.go). Responses Lite
+	// stays off, and tool_mode stays off for models not trained on code
+	// mode; models whose official Codex entry sets tool_mode (such as
+	// GPT-6's code_mode_only) inherit it via officialToolMode (#10188).
+	SearchTool bool   `json:"supports_search_tool"`
+	ToolMode   string `json:"tool_mode,omitempty" keep:"unset"`
 	// Required from Codex 0.147 (#298: without it the whole catalog
 	// fails to load); later Codex ask for parallel calls whatever it
 	// says, so it says what they do.
@@ -447,11 +542,8 @@ type model struct {
 	// a model with effort levels; a true the user put in for another stays
 	// (Keep).
 	Summaries bool `json:"supports_reasoning_summaries" keep:"true"`
-	// "v1" only with settings.CodexAgentsV1, on an OpenAI model's
-	// entry (see V1); "v2" on a model offering Ultra that no ChatGPT
-	// account answers for (catalog.Model.AgentsV2), as Codex's own
-	// entry for it says: Ultra hands work to Codex's agents in V2
-	// alone, and a magpie-served lead writes their tasks as text.
+	// A plugin model can request V1 directly. Otherwise the user's V1
+	// setting for OpenAI models and the model's defaults decide.
 	MultiAgent string `json:"multi_agent_version,omitempty"`
 	// the effort Codex's Ultra sends the model, as Codex's own entry
 	// for the same model says it (see agentsEffort); without it Codex
@@ -589,9 +681,21 @@ func entriesAt(ms []catalog.Model, after int, effort string, audio bool) []any {
 			// magpie last handed Codex (#674)
 			Window(e, m.Context, 0)
 			// and where the user has Codex compact it, at the percent
-			// picked for Codex, as the entries magpie makes say it
-			Compacts(e, settings.AtPercent(m.Compact, work.CompactPercent("codex")), true)
-			if v1 {
+			// picked for Codex, as the entries magpie makes say it: the
+			// threshold set on the model or its provider, else the Compact
+			// at picked for Codex, which holds on Codex's own models too;
+			// under magpie's default another magpie's model keeps the
+			// limit that magpie gave it, as listedEntry keeps it.
+			// hxy920830 on X: a Remote magpie's codex/gpt-6.2-astra, 872K
+			// window, took this branch from the local Codex's cache and
+			// lost both the remote's 272K and the local 272K picked, so
+			// Codex ran it toward 90% of 872K
+			at := cmp.Or(m.Compact, work.CompactTyped())
+			if at == 0 && !strings.HasPrefix(m.ID, "codex/") {
+				at = listedLimit(m.Codex)
+			}
+			Compacts(e, settings.AtPercent(at, work.CompactPercent("codex")), true)
+			if v1 || m.AgentsV1 {
 				Stamp(e)
 			}
 			AutoReview(e, autoReview)
@@ -613,13 +717,13 @@ func entriesAt(ms []catalog.Model, after int, effort string, audio bool) []any {
 // Codex's own cache nor m's vendor gives one: the model as magpie knows it,
 // with every field Codex requires.
 func madeEntry(own map[string]map[string]any, m catalog.Model, priority int, work settings.Settings, autoReview string, v1 bool, effort string, audio bool) *model {
-	text, msgs := officialFor(own, m.ID)
+	text, msgs := officialFor(own, m)
 	e := model{
 		Slug: m.ID, DisplayName: shownName(m), Description: m.Name + " via magpie",
 		Instructions: text, Messages: msgs, Efforts: []level{},
 		Shell: "unified_exec", Visibility: "list", InAPI: true, Priority: priority,
 		ApplyPatch: "freeform", Tools: []string{}, Modalities: inputKinds(m, audio),
-		Tiers: []tier{}, SearchTool: true, Parallel: true,
+		Tiers: []tier{}, SearchTool: true, ToolMode: officialToolMode(own, m), Parallel: true,
 		AutoReview: autoReview, EffectivePct: effectivePct,
 	}
 	if e.AutoReview == settings.CodexAutoReviewSession {
@@ -644,7 +748,7 @@ func madeEntry(own map[string]map[string]any, m catalog.Model, priority int, wor
 	// in (Fast, see provider.codexListed), or one a provider that seals
 	// a V2 lead's subagent tasks serves (Seals: a relay of the ChatGPT
 	// backend)
-	if v1 && (strings.HasPrefix(m.ID, "codex/") || m.Fast || m.Seals) {
+	if m.AgentsV1 || v1 && (strings.HasPrefix(m.ID, "codex/") || m.Fast || m.Seals) {
 		e.MultiAgent = "v1"
 	} else if m.AgentsV2 {
 		e.MultiAgent = "v2"
@@ -715,7 +819,7 @@ func madeEntry(own map[string]map[string]any, m catalog.Model, priority int, wor
 		e.DetailOriginal = m.Images && strings.HasPrefix(m.ID, "deepseek/")
 	}
 	levels := Levels(m)
-	if ultraHere(m) {
+	if e.MultiAgent == "" && ultraHere(m) {
 		// Codex's Ultra on a model of another vendor's (pingqipai3
 		// on X): Codex sends the model its own top level for it, max
 		// or the highest it lists below (ModelInfo::
@@ -737,6 +841,13 @@ func madeEntry(own map[string]map[string]any, m catalog.Model, priority int, wor
 			if !slices.Contains(e.Tools, "clock") {
 				e.Tools = append(e.Tools, "clock")
 			}
+			// and the turn budget and deadline it gives it there: a relay
+			// has no entry in Codex's cache, and the bundled catalog's
+			// instructions alone leave these out, so Codex showed
+			// Persistent with no budget instructions or deadline (#10136).
+			// Another vendor's model offered it (persistentHere) has
+			// none either
+			e.Messages = withPersistentTurnBudget(msgs)
 		}
 		e.Efforts = append(e.Efforts, l)
 	}
@@ -751,15 +862,20 @@ func madeEntry(own map[string]map[string]any, m catalog.Model, priority int, wor
 	return &e
 }
 
-// Levels are the efforts magpie's entry for m lists: the model's own, and
-// Codex's Ultra after them where ultraHere. Settings' effort for new
-// sessions offers the same, so Ultra is there to pick wherever Codex's
-// picker has it (EDwinpzy on Discord: max at most there, Ultra in Codex).
+// Levels are the efforts magpie's entry for m lists: the model's own,
+// Codex's Ultra after them where ultraHere, and its Persistent last where
+// persistentHere. Settings' effort for new sessions offers the same, so
+// Ultra is there to pick wherever Codex's picker has it (EDwinpzy on
+// Discord: max at most there, Ultra in Codex).
 func Levels(m catalog.Model) []string {
+	levels := m.Efforts
 	if ultraHere(m) {
-		return append(slices.Clone(m.Efforts), "ultra")
+		levels = append(slices.Clone(levels), "ultra")
 	}
-	return m.Efforts
+	if persistentHere(m) {
+		levels = append(slices.Clone(levels), "persistent")
+	}
+	return levels
 }
 
 // LevelsOf is Levels of the model id among ms; nil when it is none of
@@ -776,7 +892,8 @@ func LevelsOf(ms []catalog.Model, id string) []string {
 // ultraHere reports whether magpie's entry for m offers Codex's Ultra
 // beside its levels: a model that reasons, of a vendor other than OpenAI.
 // An OpenAI model has Ultra where OpenAI's own catalog gives it
-// (provider.OffersUltra), never added here: GPT-6 Luna stops at max there.
+// (provider.OffersUltra), never added here: GPT-6 Luna stops at max there,
+// a relay's rename the user said is gpt-6-luna too (openAIModelAs).
 // Nor a model whose lead seals its subagents' tasks, which V2 Ultra needs
 // to read (a ChatGPT account's, a group one is in, a relay of the ChatGPT
 // backend: Fast, Seals, #141).
@@ -784,7 +901,45 @@ func ultraHere(m catalog.Model) bool {
 	if len(m.Efforts) == 0 || slices.Contains(m.Efforts, "ultra") || m.Fast || m.Seals || strings.HasPrefix(m.ID, "codex/") {
 		return false
 	}
-	return !openAIModel(m.ID)
+	return !openAIModelAs(m.ID)
+}
+
+// persistentWindow is the least context window a model is offered Codex's
+// Persistent on (persistentHere): a task worked on for hours goes through
+// many compactions, and a smaller window leaves each one little room.
+const persistentWindow = 128_000
+
+// persistentHere reports whether magpie's entry for m offers Codex's
+// Persistent (AGI_on_the_way on X): a model of a vendor other than OpenAI
+// that reasons at levels and has a window of at least persistentWindow.
+// Codex gates the mode on the entry alone: it offers it on a model whose
+// supported_reasoning_levels lists "persistent", gives the model its
+// persistent-mode instructions (model_messages.persistent_instructions, or
+// its built-in templates/persistent_mode.md), the turn budget and deadline
+// and the clock tool itself, and sends reasoning.effort "disabled" (codex-rs
+// 0.177.4 protocol openai_models.rs ModelMessages, openai_models/
+// reasoning_effort.rs, core session/world_state.rs, step_context.rs). No
+// account, server flag or feature switch takes part. "disabled" is a level
+// only GPT-6.3 Astra takes, so the gateway sends such a model its own
+// strongest level instead (fitEffort): what the mode changes for it is
+// Codex's side, the instructions and the day's deadline. Every model magpie
+// gives Codex is one Codex drives through tools; magpie has no list of
+// which call them well. An OpenAI model has Persistent where OpenAI's own
+// list gives it (provider.OffersPersistent), never added here, as with
+// Ultra, by its id or by what models.dev or the user says it is (a relay's
+// rename the user said is gpt-6.1-sol); nor a ChatGPT account's own (codex/).
+func persistentHere(m catalog.Model) bool {
+	if len(m.Efforts) == 0 || slices.Contains(m.Efforts, "persistent") || m.Context < persistentWindow || strings.HasPrefix(m.ID, "codex/") || m.Provider == "openai" {
+		return false
+	}
+	return !openAIModelAs(m.ID)
+}
+
+// openAIModelAs is openAIModel by every spelling catalog.IsOneLike hears
+// as well: a relay's rename the user said is gpt-6.1-sol (settings'
+// ModelSameAs) is an OpenAI model, whatever its own id reads.
+func openAIModelAs(id string) bool {
+	return openAIModel(id) || catalog.IsOneLike(id, openAIModel)
 }
 
 // openAIModel reports whether id (provider/model, a relay's dated or
@@ -936,10 +1091,6 @@ func WithBareSlugs(b []byte) []byte {
 	return out
 }
 
-// datedSuffix is a snapshot's date after a model's id (-2026-09-14,
-// -20260914).
-var datedSuffix = lazyre.New(`-(\d{4}-\d{2}-\d{2}|\d{8})$`)
-
 // agentsEffort is the multi_agent_reasoning_effort of Codex's own entry for
 // the model a third-party one serves (s2a/gpt-6-astra, openai/gpt-6-astra on
 // a relay, a dated snapshot): Codex's Ultra sends that effort, and max when
@@ -954,7 +1105,7 @@ func agentsEffort(own map[string]map[string]any, m catalog.Model) string {
 	if i := strings.LastIndex(slug, "/"); i >= 0 {
 		slug = slug[i+1:]
 	}
-	slug = datedSuffix.ReplaceAllString(slug, "")
+	slug = catalog.TrimDated(slug)
 	ef, _ := own[slug]["multi_agent_reasoning_effort"].(string)
 	if ef == "" || !slices.Contains(m.Efforts, ef) {
 		return ""
@@ -969,7 +1120,7 @@ func ownSlug(id string) string {
 	if i := strings.LastIndex(slug, "/"); i >= 0 {
 		slug = slug[i+1:]
 	}
-	return datedSuffix.ReplaceAllString(slug, "")
+	return catalog.TrimDated(slug)
 }
 
 // OwnOffers reports whether Codex's own entry for the model a provider the
@@ -1835,7 +1986,7 @@ func listedEntry(m catalog.Model, priority int, work settings.Settings, autoRevi
 			e["additional_speed_tiers"] = append(slices.Clone(sp), "fast")
 		}
 	}
-	if _, own := OwnSlug(m); v1 && (m.Fast || m.Seals || own) {
+	if _, own := OwnSlug(m); m.AgentsV1 || v1 && (m.Fast || m.Seals || own) {
 		Stamp(e)
 	} else if _, ok := e["multi_agent_version"]; !ok && m.AgentsV2 {
 		e["multi_agent_version"] = "v2"
@@ -1854,6 +2005,36 @@ var effortLabels = map[string]string{"none": "None", "minimal": "Minimal", "low"
 // persistentDescription is Codex's own description of its Persistent
 // (models-manager/models.json, gpt-6.3-astra).
 const persistentDescription = "Keep working on long-running tasks"
+
+// withPersistentTurnBudget keeps the model_messages an entry already has,
+// adding Codex's own turn budget for Persistent where they lack one. A relay
+// has no entry in Codex's cache, and the bundled catalog carries instructions
+// alone, so its generated entry had no budget instructions or deadline even
+// though it listed Persistent (#10136). The budget is gpt-6.3-astra's in
+// openai/codex rust-v0.177.4 (models-manager/models.json).
+func withPersistentTurnBudget(msgs map[string]any) map[string]any {
+	if _, ok := msgs["persistent_turn_budget"]; ok {
+		return msgs
+	}
+	if msgs == nil {
+		msgs = map[string]any{}
+	} else {
+		msgs = maps.Clone(msgs)
+	}
+	msgs["persistent_turn_budget"] = map[string]any{
+		"instructions": `# Instructions
+
+Be extremely persistent. Use your 24-hour time budget fully to produce the best answer you can. Keep improving and verifying your work before submitting your final answer.
+
+Before ending your turn, ask yourself what you would do next if the user simply replied “keep going.” If that would meaningfully improve, complete, or verify the requested result and is within scope, do it now and reassess.
+
+You will be given a deadline to complete your task. Make sure to be as thorough as possible within that time budget. You can use clock.curr_time to check current time after long periods of thinking.`,
+		"deadline_template":        "The task deadline is {{ deadline }}.",
+		"budget_seconds":           86400,
+		"refresh_interval_seconds": 43200,
+	}
+	return msgs
+}
 
 // effortLabel is the display name of an effort, the effort itself when it
 // has none.
@@ -1883,6 +2064,18 @@ func Window(e map[string]any, n, most int) {
 	} else if cur, ok := e["max_context_window"].(int); ok && cur < n {
 		e["max_context_window"] = n
 	}
+}
+
+// listedLimit is the auto_compact_token_limit in raw, another magpie's (or
+// a relay's) entry for a model as it lists it; 0 for none.
+func listedLimit(raw json.RawMessage) int {
+	var e struct {
+		Limit float64 `json:"auto_compact_token_limit"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &e) != nil || e.Limit <= 0 {
+		return 0
+	}
+	return int(e.Limit)
 }
 
 // Compacts has one of Codex's own entries compact at n tokens

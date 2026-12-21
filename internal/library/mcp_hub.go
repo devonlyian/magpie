@@ -114,15 +114,34 @@ func (l *Library) hubServerFor(t *Target) *Server {
 	base := strings.TrimRight(gatewayOf(t), "/")
 	id := hubID(t) // twins share one (twins.go)
 	s := &Server{Name: HubEntry, Transport: "http", URL: base + gateway.HubMCPPath + url.PathEscape(id)}
-	if k := agent.KeyAt(base); k != gateway.Token {
+	if hubBridged(t, base) {
+		// the same router through `magpie mcp hub`, which sends the key
+		// itself (browsermcp's bridge)
+		s = &Server{Name: HubEntry, Transport: "stdio", Command: magpieCommand, Args: []string{"mcp", "hub", id}}
+		selfCommand(s)
+		if base != strings.TrimRight(gateway.URL(), "/") {
+			// an agent given a gateway of its own (agent.Agent.Gateway):
+			// that one, where its address would have gone
+			if s.Env == nil {
+				s.Env = map[string]string{}
+			}
+			s.Env["MAGPIE_GATEWAY"] = base
+		}
+	} else if k := agent.KeyAt(base); k != gateway.Token {
 		s.Headers = map[string]string{"Authorization": "Bearer " + k}
-	} else if t.MCP != nil && t.MCP.Format == fmtPIDesktop && loopbackBase(base) {
+	}
+	if t.MCP != nil && t.MCP.Format == fmtPIDesktop && loopbackBase(base) {
 		// PI-Desktop's MCP client is Electron's net.fetch, which sends
 		// Chromium's Mozilla/ agent and Sec-Fetch-Site: none: the hub
 		// key tells it apart from a web page (gateway.HubKey). It counts
-		// only from this computer, so it goes only to a loopback address
+		// only from this computer, so it goes only to a loopback address,
+		// beside the local key while one is asked here (a key says who
+		// may call, not that it isn't a page)
 		if hk := gateway.HubKey(); hk != "" {
-			s.Headers = map[string]string{gateway.HubKeyHeader: hk}
+			if s.Headers == nil {
+				s.Headers = map[string]string{}
+			}
+			s.Headers[gateway.HubKeyHeader] = hk
 		}
 	}
 	ss := l.hubServers(id)
@@ -154,6 +173,81 @@ func (l *Library) hubServerFor(t *Target) *Server {
 		}
 	}
 	return s
+}
+
+// hubBridged says whether t is given the router as a command, `magpie mcp
+// hub <id>` by the path that stays put across updates (selfCommand), in
+// place of its address: Codex on this computer while the proxy settings
+// it reads catch 127.0.0.1 (agent.CodexProxyCatches). Its MCP client
+// sends a server's requests for 127.0.0.1 through HTTP_PROXY or
+// ALL_PROXY unless NO_PROXY names that address, and a proxy that doesn't
+// pass loopback on answers 502 with no body: "unexpected server
+// response: HTTP 502: , when send initialize request" (bxgz233 on X, the
+// ChatGPT app's Codex with all_proxy=socks5://… in the login shell). The
+// command reaches the gateway directly. With no such proxy the entry is
+// the address, and turns back into it once the proxy goes
+// (keepHubBridged).
+func hubBridged(t *Target, base string) bool {
+	return t != nil && t.MCP != nil && t.MCP.Format == fmtCodex && !t.MCP.WSL && t.Agent != nil && t.Agent.WSL == "" &&
+		loopbackBase(base) && codexProxied(t.MCP.Path, base)
+}
+
+// codexProxied is agent.CodexProxyCatches; a var for tests.
+var codexProxied = agent.CodexProxyCatches
+
+// hubShaped says whether e, an entry of Codex's or Claude Code's, is the
+// router's as magpie writes it: its address (gateway.HubMCPPath), or a
+// magpie program serving it (`magpie mcp hub`). Anything else under the
+// router's name is the user's own, and is left as they wrote it.
+func hubShaped(e map[string]any) bool {
+	if u, _ := e["url"].(string); strings.Contains(u, gateway.HubMCPPath) {
+		return true
+	}
+	c, _ := e["command"].(string)
+	var args []string
+	switch a := e["args"].(type) {
+	case []string:
+		args = a
+	case []any:
+		for _, x := range a {
+			v, _ := x.(string)
+			args = append(args, v)
+		}
+	}
+	return c != "" && magpieBinary(c) && len(args) == 3 && args[0] == "mcp" && args[1] == "hub" && args[2] != ""
+}
+
+// hubForms are, by the Codex config file, the target the last sync gave
+// the router to and whether it was given it as the command
+// (hubBridged): keepHubBridged syncs again once that changes.
+var hubForms = struct {
+	sync.Mutex
+	m map[string]hubForm
+}{m: map[string]hubForm{}}
+
+type hubForm struct {
+	t       *Target
+	base    string
+	bridged bool
+}
+
+// keepHubBridged syncs again when a Codex the router was given to now
+// takes the other form of its entry: a proxy set in the login shell, or
+// one taken out, since the last sync (proc.LoginEnv is read again each
+// minute, the system's proxy each 15 seconds).
+func keepHubBridged() {
+	hubForms.Lock()
+	var changed []string
+	for path, f := range hubForms.m {
+		if hubBridged(f.t, f.base) != f.bridged {
+			changed = append(changed, path)
+			delete(hubForms.m, path)
+		}
+	}
+	hubForms.Unlock()
+	if len(changed) > 0 {
+		resync("Codex's proxy changed (" + strings.Join(changed, ", ") + ")")
+	}
 }
 
 // loopbackBase: base is an http(s) address on this computer's loopback.
@@ -208,19 +302,28 @@ func hubEntryOne() int {
 }
 
 // HubLink is the link that adds the hub to app, at this computer's
-// gateway (HubMCPAll, which needs no key here), through the install link
-// its vendor documents: Cursor's cursor://anysphere.cursor-deeplink/mcp/install
-// (docs.cursor.com, "MCP install links") and VS Code's vscode:mcp/install
+// gateway (HubMCPAll, which needs no key here unless one is asked of this
+// computer's apps too), through the install link its vendor documents:
+// Cursor's cursor://anysphere.cursor-deeplink/mcp/install (docs.cursor.com,
+// "MCP install links") and VS Code's vscode:mcp/install
 // (code.visualstudio.com, "Add an MCP server": URL handler). Each app asks
 // its user before it adds the server.
 func HubLink(app string) (string, error) {
 	u := strings.TrimRight(gateway.URL(), "/") + gateway.HubMCPAll
+	// with the key, while one is asked of this computer's apps too
+	// (gateway.KeyHere): both links take the server's headers
+	keyed := func(cfg map[string]any) map[string]any {
+		if k := agent.KeyAt(gateway.URL()); k != gateway.Token {
+			cfg["headers"] = map[string]string{"Authorization": "Bearer " + k}
+		}
+		return cfg
+	}
 	switch app {
 	case "cursor":
-		cfg, _ := json.Marshal(map[string]string{"url": u})
+		cfg, _ := json.Marshal(keyed(map[string]any{"url": u}))
 		return "cursor://anysphere.cursor-deeplink/mcp/install?name=" + HubEntry + "&config=" + base64.StdEncoding.EncodeToString(cfg), nil
 	case "vscode":
-		cfg, _ := json.Marshal(map[string]string{"name": HubEntry, "type": "http", "url": u})
+		cfg, _ := json.Marshal(keyed(map[string]any{"name": HubEntry, "type": "http", "url": u}))
 		return "vscode:mcp/install?" + url.QueryEscape(string(cfg)), nil
 	}
 	return "", fmt.Errorf("magpie has no install link for %q", app)
@@ -509,7 +612,7 @@ func (theHub) Tools(ctx context.Context, agentID string) []gateway.HubTool {
 				if json.Unmarshal(t["name"], &name) != nil || name == "" || slices.Contains(s.DisabledTools, name) {
 					continue
 				}
-				lists[i] = append(lists[i], gateway.HubTool{Server: s.Name, Tool: name, Spec: t, Roots: wantsCaller(s, name), Wait: s.callWait()})
+				lists[i] = append(lists[i], gateway.HubTool{Server: s.Name, Tool: name, Spec: t, Roots: wantsCaller(s, name), Client: wantsClient(s), Wait: s.callWait()})
 			}
 		}()
 	}
@@ -570,10 +673,37 @@ func (theHub) Call(ctx context.Context, agentID, server, tool string, args json.
 		}
 		meta[gateway.HubSessionMeta] = c.Session
 	}
+	// Forward _meta["magpie/client"] only (never workspace roots) across
+	// /mcp/magpie/hub bridges and to custom servers with PassClient opted in (#10906).
+	if c := gateway.HubCallerOf(ctx); c.Client != "" && wantsClient(s) {
+		if meta == nil {
+			meta = map[string]any{}
+		}
+		if _, set := meta[gateway.HubClientMeta]; !set {
+			meta[gateway.HubClientMeta] = c.Client
+		}
+	}
 	if s.Plugin != "" {
 		return pluginHubCall(ctx, gateway.HubAgentOf(agentID), s, tool, args)
 	}
 	return backendOf(s).call(ctx, tool, args, meta)
+}
+
+// isHubBridge is whether s points at another magpie's MCP router
+// (/mcp/magpie/hub...).
+func isHubBridge(s *Server) bool {
+	if !s.Remote() {
+		return false
+	}
+	u, err := url.Parse(s.URL)
+	return err == nil && strings.HasPrefix(u.Path, gateway.HubMCPAll)
+}
+
+// wantsClient is whether s receives _meta["magpie/client"] (without
+// workspace roots): another magpie's MCP router bridge, or a custom server
+// that opted in with PassClient (#10906).
+func wantsClient(s *Server) bool {
+	return isHubBridge(s) || s.PassClient
 }
 
 // keepsSession is whether s is told which of the hub's callers a call is
@@ -583,8 +713,7 @@ func (theHub) Call(ctx context.Context, agentID, server, tool string, args json.
 // Magpie Browser. No other server is sent it.
 func keepsSession(s *Server) bool {
 	if s.Remote() {
-		u, err := url.Parse(s.URL)
-		return err == nil && strings.HasPrefix(u.Path, gateway.HubMCPAll)
+		return isHubBridge(s)
 	}
 	return len(s.Args) >= 2 && s.Args[0] == "mcp" && s.Args[1] == "browser"
 }
@@ -1346,6 +1475,9 @@ func (c *streamConn) close() {
 
 // dialStdio starts the command s runs, as the check starts it.
 func dialStdio(s *Server, changed func()) (*streamConn, error) {
+	if run := inProcess(s); run != nil {
+		return dialInProcess(run, changed), nil
+	}
 	// the hub's server lives until the hub ends it, not with a request
 	tree, stdin, stdout, errs, stop, bad := startServer(context.Background(), s, "", "")
 	if bad != nil {

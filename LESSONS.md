@@ -693,6 +693,22 @@ fail on before it lands.**
 - Break it by hand with the rounds in place, not only with one round.
 - Seen 1× (2026-12-11).
 
+**A bound that rests on a sync.Pool runs -count=20 before it lands.**
+- 9b8a08fcd9 (12-14) bounded a reply's bytes once a pool held the last
+  reply's stage arrays, and it passed on mote. What a P puts first into
+  a sync.Pool sits in that P's private slot, which a goroutine on
+  another P never reads, so the bound held in about half the runs (300
+  rounds: 2 KB x155, 82 KB x145). macOS CI went red (#10158).
+  d2619e9b75 measured on one P and blamed the order arrays come back
+  in; 4b1d81bd85 (#10159) found the private slot, gave the sets to a
+  list every P reads, and measures on every P again. 9b8a08fcd9's
+  record also names "-race -run Stage ok" for a bound skipped under
+  -race.
+- A sync.Pool promises neither which P's items a Get sees nor keeping. Run the bound
+  -count=20, then once with GOMAXPROCS=1 and once with the default, and
+  write both numbers in the body.
+- Seen 1× (2026-12-14).
+
 **A suite's log is kept whole until its reds are named.**
 - 5b12407e8 (10-17) piped a full run through tail, lost which
   internal/gateway test failed at 2559s, and shipped with an unnamed red.
@@ -2102,6 +2118,23 @@ is in the code standards since 12-03. See
 the code standards since 11-13. See
 [Moved to the code standards](#moved-to-the-code-standards).
 
+**A plugin from outside never goes into magpie-community/plugins: not
+into `registry.json`, not into `packages/`.** What that repository holds, it
+distributes under its own name, and a vendor writes to us about it.
+- magpie-bohr (aqiu817, 7e6eab76) reversed Bohrium's private Sigma LLM
+  gateway, took the desktop's session token and forged the
+  x-scix-execution header. It was listed by a merged PR, so DP Technology
+  asked us, not its author, to take it down within 48 hours (d68d7524,
+  12-17).
+- Since 12-19 `registry.json` lists only `packages/` (81 entries from
+  outside moved out), `scripts/check.mjs` fails any other entry, and the
+  pull request's `ours-only` job fails a new folder in `packages/` from
+  anyone but the owner or a collaborator. An outside author lists their
+  plugin themselves with the `magpie-plugin` topic, which shows it as
+  unreviewed under their name. A PR adding one is closed with that
+  pointer, never merged with the check overridden.
+- Seen 1× (2026-12-17).
+
 **A community PR that changes how a page looks is not merged on review
 alone.**
 - #1354 (Nxir) rearranged the Routing page with no issue asking for it. It
@@ -2126,6 +2159,13 @@ standards since 10-18, widened to a worktree and its logs. See
   CI, until da6dc9bde4 (#10100). The 12-09 and 12-10 evidence (five
   budgets, the pool that must be warm, 9b5082f62f's count of what the
   pool made) is in the code standards' row.
+- **A change runs every package built on what it changes** was missed
+  on 12-14: 2eedb0befd gave every saved provider an Edited stamp, ran
+  provider, davsync and backup, and its body said no other package
+  "compares a provider's JSON whole that I found". internal/gui's
+  TestProviderSaveLocalPresetAtItsURLs did, red on ubuntu and macOS CI
+  until 9532a6a7ca. A new field on a saved struct runs every package
+  that reads the file; a grep for one is not that run.
 - **Chosen tests inside a package miss that package's guards** was
   missed again on 12-13: d7a85c7896 added the first agent field with no
   Options, ran internal/agent with a `-run` of its own words, and the
@@ -2193,7 +2233,11 @@ standards since 10-18, widened to a worktree and its logs. See
   after 8c00b130f5 took the least of five polls: the extra bytes were
   in every round, from os.Environ() copying ~25,000 slots earlier tests
   left. A profile of the full package run against a lone run found it;
-  00bf1c0852 compacts the environment first.
+  00bf1c0852 compacts the environment first. On 12-14 97c235af37's
+  TestCapturedBodyGrowsToTheLimit read TotalAlloc once, beside the
+  package's own allocBytes (least of three runs), and was 1480 bytes
+  over on macOS CI (#10143, 40eab4564f). Grep the package for its
+  helper before writing a MemStats pair.
 - **A path or rule that differs by OS is tested on each OS** (10-11,
   12-04, 12-05). On 12-05 32a6edd7ae's TestCindyOffReadsNoneOfItsAgyOrCodex
   placed Cindy's files under CindyDirs() and then set XDG_CONFIG_HOME.

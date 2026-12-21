@@ -170,40 +170,51 @@ func bailianWorkspace(region string) string {
 // 12-04 (XYenon) both plans' tables had glm-5.4 and no longer had
 // minimax-m3, which had been marked 即将下线 since 11-02. glm-5.4 came in
 // only once these pages named it: models.dev listed it on 11-29, and a
-// catalog is not a vendor's documentation (#8169). kimi-k3 is marked
-// 即将下线 and stays until it goes, as the accounts that have it are still
-// served it. Until 12-10 the Agent Plan listed the same models; see
+// catalog is not a vendor's documentation (#8169). On 12-18 (XYenon,
+// both pages updated 12-18 14:15 +08:00) kimi-k3, marked 即将下线 until
+// then, left both tables, and deepseek-v4.1-flash's row became
+// deepseek-v4.1-flash-1214 ("deepseek-v4.1-flash 已更新至1214版本"), in
+// both plans and every Agent Plan tier. The pages' notes still name
+// deepseek-v4.1-flash, so a user's own pick of it is still asked as
+// written. Until 12-10 the Agent Plan listed the same models; see
 // arkAgentPlanModels.
-var arkPlanModels = []string{"ark-code-latest", "doubao-seed-evolving", "doubao-seed-2.1-pro", "doubao-seed-2.1-lite",
-	"doubao-seed-2.0-mini", "glm-5.4", "glm-5.3-flash", "glm-5.3", "deepseek-v4.1-flash", "deepseek-v4.1-flash-economy", "deepseek-v4-flash", "deepseek-v4-pro",
-	"kimi-k3.1-pro", "kimi-k3", "kimi-k2.8-preview"}
+var arkPlanModels = []string{
+	"ark-code-latest", "doubao-seed-evolving", "doubao-seed-2.1-pro", "doubao-seed-2.1-lite",
+	"doubao-seed-2.0-mini", "glm-5.4", "glm-5.3-flash", "glm-5.3", "deepseek-v4.1-flash-1214", "deepseek-v4.1-flash-economy", "deepseek-v4-flash", "deepseek-v4-pro",
+	"kimi-k3.1-pro", "kimi-k2.8-preview",
+}
 
 // arkAgentPlanModels are the Agent Plan's text models, as its 套餐概览
 // (docs/82379/2366394) lists them, in its table's order, ark-code-latest
 // first. Since 12-10 (XYenon, read 12-11) it has minimax-m4, which the
 // Coding Plan's page doesn't name, so the plans' lists are apart; the
-// rest are the Coding Plan's. Its table leaves kimi-k3 out of the Small
-// tier, and its note marks kimi-k3 即将下线; it stays until it goes.
-var arkAgentPlanModels = []string{"ark-code-latest", "doubao-seed-2.0-mini", "doubao-seed-2.1-lite", "deepseek-v4-flash", "glm-5.3-flash",
+// rest are the Coding Plan's. deepseek-v4.1-flash-1214 came on 12-15 from
+// the Agent Plan's model page in Ark's console (XYenon's screenshot,
+// Large tier and up then); since 12-18 both 套餐概览 tables name it, in
+// every tier, in place of deepseek-v4.1-flash (see arkPlanModels).
+var arkAgentPlanModels = []string{
+	"ark-code-latest", "doubao-seed-2.0-mini", "doubao-seed-2.1-lite", "deepseek-v4-flash", "glm-5.3-flash",
 	"doubao-seed-2.1-pro", "doubao-seed-evolving", "minimax-m4", "glm-5.4", "glm-5.3", "kimi-k2.8-preview", "deepseek-v4-pro",
-	"kimi-k3", "kimi-k3.1-pro", "deepseek-v4.1-flash", "deepseek-v4.1-flash-economy"}
+	"kimi-k3.1-pro", "deepseek-v4.1-flash-1214", "deepseek-v4.1-flash-economy",
+}
 
 // arkPlanImages are which of the plans' models (arkPlanModels and
 // arkAgentPlanModels) take images, as Ark's plan docs say (Coding Plan
-// 套餐概览 docs/82379/1925114, Agent Plan 2366394, read 12-11), never the
+// 套餐概览 docs/82379/1925114, Agent Plan 2366394, read 12-18), never the
 // plans' /models: its input_modalities aren't the plans' models (#1216),
 // and 10c85e1fe took them from it and marked glm-5.3-flash and
 // deepseek-v4.1-flash(-economy) text-only, so their images went to another
 // model to be described (XYenon). Both tables give each model's 输入模态,
 // and where both name a model they agree: 图片 for the Doubao Seed models,
-// glm-5.4, glm-5.3-flash, deepseek-v4.1-flash and -economy, kimi-k3.1-pro,
-// kimi-k3, kimi-k2.8-preview and the Agent Plan's minimax-m4 (文本、图片);
-// 文本 alone for glm-5.3, deepseek-v4-flash and deepseek-v4-pro.
-// ark-code-latest's is "以实际调用模型为准", so it is left to models.dev.
+// glm-5.4, glm-5.3-flash, deepseek-v4.1-flash-1214 and -economy,
+// kimi-k3.1-pro, kimi-k2.8-preview and the Agent Plan's minimax-m4
+// (文本、图片); 文本 alone for glm-5.3, deepseek-v4-flash and
+// deepseek-v4-pro. ark-code-latest's is "以实际调用模型为准", so it is
+// left to models.dev, as are the models the tables no longer name.
 var arkPlanImages = map[string]bool{
 	"doubao-seed-evolving": true, "doubao-seed-2.1-pro": true, "doubao-seed-2.1-lite": true, "doubao-seed-2.0-mini": true,
-	"glm-5.4": true, "glm-5.3-flash": true, "deepseek-v4.1-flash": true, "deepseek-v4.1-flash-economy": true,
-	"kimi-k3.1-pro": true, "kimi-k3": true, "kimi-k2.8-preview": true, "minimax-m4": true,
+	"glm-5.4": true, "glm-5.3-flash": true, "deepseek-v4.1-flash-1214": true, "deepseek-v4.1-flash-economy": true,
+	"kimi-k3.1-pro": true, "kimi-k2.8-preview": true, "minimax-m4": true,
 	"glm-5.3": false, "deepseek-v4-flash": false, "deepseek-v4-pro": false,
 }
 
@@ -211,8 +222,10 @@ var arkPlanImages = map[string]bool{
 // on the Qwen AI platform's, on Bailian's, on Model Studio's and on Qwen
 // Cloud's, as their overviews list them (read 11-18; glm-5.4, with image
 // input, in all four personal overviews on 12-06, plugins#2085).
-var alibabaPlanModels = []string{"auto", "qwen4-max", "qwen4-max-preview", "qwen3.8-max", "qwen3.8-flash", "qwen3.7-max", "qwen3.7-plus", "qwen3.6-flash",
-	"deepseek-v4.1-flash", "deepseek-v4.1-flash-1017", "deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-v4-flash-0731", "glm-5.4", "glm-5.3", "glm-5.2"}
+var alibabaPlanModels = []string{
+	"auto", "qwen4-max", "qwen4-max-preview", "qwen3.8-max", "qwen3.8-flash", "qwen3.7-max", "qwen3.7-plus", "qwen3.6-flash",
+	"deepseek-v4.1-flash", "deepseek-v4.1-flash-1017", "deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-v4-flash-0731", "glm-5.4", "glm-5.3", "glm-5.2",
+}
 
 // The Token Plan's other models, the same on its four hosts, each asked on
 // DashScope's own API at the host's root (gateway: draw_dashscope.go,
@@ -233,20 +246,30 @@ var (
 	alibabaPlanTranscribers = []string{"qwen-audio-3.0-asr-flash"}
 )
 
+// bailianTokenPlanBase is Bailian Token Plan's OpenAI-compatible base, shared
+// by Chat Completions, Responses (#9203) and System One (Decide).
+const bailianTokenPlanBase = "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+
 // presets are ordered as they appear in the picker.
 var presets = []PresetDef{
-	{ID: "anthropic", Name: "Anthropic", Icon: "claude-color", Kind: KindVendor, Catalog: "anthropic",
+	{
+		ID: "anthropic", Name: "Anthropic", Icon: "claude-color", Kind: KindVendor, Catalog: "anthropic",
 		Anthropic: "https://api.anthropic.com",
 		Website:   "https://console.anthropic.com", KeysURL: "https://console.anthropic.com/settings/keys",
 		// a key that reaches several workspaces names the one each request is for
-		HeaderHints: []string{"anthropic-workspace-id"}},
-	{ID: "openai", Name: "OpenAI", Icon: "openai", Kind: KindVendor, Catalog: "openai",
+		HeaderHints: []string{"anthropic-workspace-id"},
+	},
+	{
+		ID: "openai", Name: "OpenAI", Icon: "openai", Kind: KindVendor, Catalog: "openai",
 		Chat: "https://api.openai.com/v1", Responses: "https://api.openai.com/v1",
-		Website: "https://platform.openai.com", KeysURL: "https://platform.openai.com/api-keys"},
-	{ID: "google", Name: "Google Gemini", Icon: "gemini-color", Kind: KindVendor, Catalog: "google",
+		Website: "https://platform.openai.com", KeysURL: "https://platform.openai.com/api-keys",
+	},
+	{
+		ID: "google", Name: "Google Gemini", Icon: "gemini-color", Kind: KindVendor, Catalog: "google",
 		Chat:    "https://generativelanguage.googleapis.com/v1beta/openai",
 		Note:    "Gemini Developer API",
-		Website: "https://aistudio.google.com", KeysURL: "https://aistudio.google.com/apikey"},
+		Website: "https://aistudio.google.com", KeysURL: "https://aistudio.google.com/apikey",
+	},
 	// Google's Gemini models in the user's own Google Cloud project
 	// (vertex.go): generateContent, signed with their Google credentials
 	// rather than a key; and its partner models (publisher/model ids,
@@ -259,22 +282,30 @@ var presets = []PresetDef{
 	// serves, so they are given: these, every one global serves;
 	// vertexModels has the others'. Its Priority PayGo and Flex PayGo are
 	// asked for with the two headers.
-	{ID: VertexPreset, Name: "Google Vertex AI", Short: "Vertex AI", Icon: "vertexai-color", Kind: KindVendor,
+	{
+		ID: VertexPreset, Name: "Google Vertex AI", Short: "Vertex AI", Icon: "vertexai-color", Kind: KindVendor,
 		Note:    "your Google Cloud project, with gcloud's sign-in",
 		Website: "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models",
 		NoList:  true,
-		Models: []string{"gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite",
+		Models: []string{
+			"gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite",
 			"gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-argon", "gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", "gemini-3.1-flash-lite", "gemini-3-flash-preview",
 			"gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite",
 			"deepseek-ai/deepseek-v4.1-flash-maas", "zai-org/glm-5.2-maas", "openai/gpt-oss-120b-maas",
-			"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2", "claude-fable-5-1"},
-		HeaderHints: []string{"X-Vertex-AI-LLM-Request-Type", "X-Vertex-AI-LLM-Shared-Request-Type"}},
-	{ID: "deepseek", Name: "DeepSeek", Icon: "deepseek-color", Kind: KindVendor, Catalog: "deepseek",
+			"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2", "claude-fable-5-1",
+		},
+		HeaderHints: []string{"X-Vertex-AI-LLM-Request-Type", "X-Vertex-AI-LLM-Shared-Request-Type"},
+	},
+	{
+		ID: "deepseek", Name: "DeepSeek", Icon: "deepseek-color", Kind: KindVendor, Catalog: "deepseek",
 		Chat: "https://api.deepseek.com/v1", Responses: "https://api.deepseek.com/v1", Anthropic: "https://api.deepseek.com/anthropic",
-		Website: "https://platform.deepseek.com", KeysURL: "https://platform.deepseek.com/api_keys"},
-	{ID: "xai", Name: "xAI", Icon: "xai", Kind: KindVendor, Catalog: "xai",
+		Website: "https://platform.deepseek.com", KeysURL: "https://platform.deepseek.com/api_keys",
+	},
+	{
+		ID: "xai", Name: "xAI", Icon: "xai", Kind: KindVendor, Catalog: "xai",
 		Chat: "https://api.x.ai/v1", Responses: "https://api.x.ai/v1", Anthropic: "https://api.x.ai",
-		Website: "https://console.x.ai", KeysURL: "https://console.x.ai"},
+		Website: "https://console.x.ai", KeysURL: "https://console.x.ai",
+	},
 	// Meta's Model API (dev.meta.ai/docs, read 12-06): the Muse models at
 	// api.meta.ai/v1, a key from the dashboard (LLM_…) as a Bearer, its
 	// /v1/models listing them, Responses and Chat Completions both served.
@@ -288,29 +319,40 @@ var presets = []PresetDef{
 	// alone, so Muse Image, drawn at /v1/images/generations
 	// (dev.meta.ai/docs/api-reference/images/create-image), is named
 	// here (#9153).
-	{ID: "meta", Name: "Meta Model API", Short: "Meta", Icon: "meta-color", Kind: KindVendor, Catalog: "meta",
+	{
+		ID: "meta", Name: "Meta Model API", Short: "Meta", Icon: "meta-color", Kind: KindVendor, Catalog: "meta",
 		Chat: "https://api.meta.ai/v1", Responses: "https://api.meta.ai/v1",
 		Drawers: []string{"muse-image-1.0"},
-		Website: "https://dev.meta.ai/docs", KeysURL: "https://dev.meta.ai"},
+		Website: "https://dev.meta.ai/docs", KeysURL: "https://dev.meta.ai",
+	},
 	// Kimi's key pages and sites carry its referral (aff=magpie), as its
 	// partner card's do: Kimi sponsors magpie
-	{ID: "moonshot", Name: "Kimi", Icon: "kimi", Kind: KindVendor, Catalog: "moonshotai",
+	{
+		ID: "moonshot", Name: "Kimi", Icon: "kimi", Kind: KindVendor, Catalog: "moonshotai",
 		Chat: "https://api.moonshot.ai/v1", Anthropic: "https://api.moonshot.ai/anthropic",
-		Website: "https://platform.kimi.ai?aff=magpie", KeysURL: "https://platform.kimi.ai/console/api-keys?aff=magpie"},
-	{ID: "moonshot-cn", Name: "Kimi (China)", Icon: "kimi", Kind: KindVendor, Catalog: "moonshotai",
+		Website: "https://platform.kimi.ai?aff=magpie", KeysURL: "https://platform.kimi.ai/console/api-keys?aff=magpie",
+	},
+	{
+		ID: "moonshot-cn", Name: "Kimi (China)", Icon: "kimi", Kind: KindVendor, Catalog: "moonshotai",
 		Chat: "https://api.moonshot.cn/v1", Anthropic: "https://api.moonshot.cn/anthropic",
-		Website: "https://platform.kimi.com?aff=magpie", KeysURL: "https://platform.kimi.com/console/api-keys?aff=magpie"},
+		Website: "https://platform.kimi.com?aff=magpie", KeysURL: "https://platform.kimi.com/console/api-keys?aff=magpie",
+	},
 	// a Kimi Code membership's own endpoints (k3, kimi-for-coding …): Kimi
 	// lets members use them from third-party tools, keyed at its console
-	{ID: "kimi-code", Name: "Kimi Code", Icon: "kimi", Kind: KindVendor, Catalog: "kimi-code-plan-global",
+	{
+		ID: "kimi-code", Name: "Kimi Code", Icon: "kimi", Kind: KindVendor, Catalog: "kimi-code-plan-global",
 		Chat: "https://api.kimi.ai/coding/v1", Anthropic: "https://api.kimi.ai/coding",
 		Note:    "Membership",
-		Website: "https://www.kimi.ai/code?aff=magpie", KeysURL: "https://www.kimi.ai/code/console?aff=magpie"},
-	{ID: "kimi-code-cn", Name: "Kimi Code (China)", Icon: "kimi", Kind: KindVendor, Catalog: "kimi-code-plan-cn",
+		Website: "https://www.kimi.ai/code?aff=magpie", KeysURL: "https://www.kimi.ai/code/console?aff=magpie",
+	},
+	{
+		ID: "kimi-code-cn", Name: "Kimi Code (China)", Icon: "kimi", Kind: KindVendor, Catalog: "kimi-code-plan-cn",
 		Chat: "https://api.kimi.com/coding/v1", Anthropic: "https://api.kimi.com/coding",
 		Note:    "Membership",
-		Website: "https://www.kimi.com/code?aff=magpie", KeysURL: "https://www.kimi.com/code/console?aff=magpie"},
-	{ID: "zhipu", Name: "Zhipu GLM", Icon: "zhipu-color", Kind: KindVendor, Catalog: "zhipuai",
+		Website: "https://www.kimi.com/code?aff=magpie", KeysURL: "https://www.kimi.com/code/console?aff=magpie",
+	},
+	{
+		ID: "zhipu", Name: "Zhipu GLM", Icon: "zhipu-color", Kind: KindVendor, Catalog: "zhipuai",
 		Chat: "https://open.bigmodel.cn/api/paas/v4", Anthropic: "https://open.bigmodel.cn/api/anthropic",
 		Website: "https://open.bigmodel.cn", KeysURL: "https://open.bigmodel.cn/usercenter/proj-mgmt/apikeys",
 		// a GLM Coding Plan is served at its own OpenAI endpoint: a plan's key
@@ -325,37 +367,48 @@ var presets = []PresetDef{
 		RegionLabel: "Plan", KeyPlans: true, Regions: []Region{
 			{ID: "api", Name: "Pay as you go", Chat: "https://open.bigmodel.cn/api/paas/v4", Anthropic: "https://open.bigmodel.cn/api/anthropic", Catalog: "zhipuai"},
 			{ID: "coding", Name: "Coding Plan", Chat: "https://open.bigmodel.cn/api/coding/paas/v4", Responses: "https://open.bigmodel.cn/api/v1", Anthropic: "https://open.bigmodel.cn/api/anthropic", Catalog: "zhipuai-coding-plan, zhipuai"},
-		}},
-	{ID: "zai", Name: "Z.ai", Icon: "zai", Kind: KindVendor, Catalog: "zai, zhipuai",
+		},
+	},
+	{
+		ID: "zai", Name: "Z.ai", Icon: "zai", Kind: KindVendor, Catalog: "zai, zhipuai",
 		Chat: "https://api.z.ai/api/paas/v4", Anthropic: "https://api.z.ai/api/anthropic",
 		Website: "https://z.ai", KeysURL: "https://z.ai/manage-apikey/apikey-list",
 		// the plan's models looked up in its own catalog first, as Zhipu's
 		RegionLabel: "Plan", KeyPlans: true, Regions: []Region{
 			{ID: "api", Name: "Pay as you go", Chat: "https://api.z.ai/api/paas/v4", Anthropic: "https://api.z.ai/api/anthropic", Catalog: "zai, zhipuai"},
 			{ID: "coding", Name: "Coding Plan", Chat: "https://api.z.ai/api/coding/paas/v4", Responses: "https://api.z.ai/api/v1", Anthropic: "https://api.z.ai/api/anthropic", Catalog: "zai-coding-plan, zai, zhipuai"},
-		}},
-	{ID: "minimax", Name: "MiniMax", Icon: "minimax-color", Kind: KindVendor, Catalog: "minimax",
+		},
+	},
+	{
+		ID: "minimax", Name: "MiniMax", Icon: "minimax-color", Kind: KindVendor, Catalog: "minimax",
 		Chat: "https://api.minimax.io/v1", Anthropic: "https://api.minimax.io/anthropic",
-		Website: "https://platform.minimax.io", KeysURL: "https://platform.minimax.io/user-center/basic-information/interface-key"},
-	{ID: "minimax-cn", Name: "MiniMax (China)", Icon: "minimax-color", Kind: KindVendor, Catalog: "minimax",
+		Website: "https://platform.minimax.io", KeysURL: "https://platform.minimax.io/user-center/basic-information/interface-key",
+	},
+	{
+		ID: "minimax-cn", Name: "MiniMax (China)", Icon: "minimax-color", Kind: KindVendor, Catalog: "minimax",
 		Chat: "https://api.minimaxi.com/v1", Anthropic: "https://api.minimaxi.com/anthropic",
-		Website: "https://platform.minimaxi.com", KeysURL: "https://platform.minimaxi.com/user-center/basic-information/interface-key"},
+		Website: "https://platform.minimaxi.com", KeysURL: "https://platform.minimaxi.com/user-center/basic-information/interface-key",
+	},
 	// a Step Plan is served at its own endpoints (step_plan/…), its key
 	// refused at the pay-as-you-go ones
-	{ID: "stepfun", Name: "StepFun", Icon: "stepfun", Kind: KindVendor, Catalog: "stepfun-ai-step-plan, stepfun-ai",
+	{
+		ID: "stepfun", Name: "StepFun", Icon: "stepfun", Kind: KindVendor, Catalog: "stepfun-ai-step-plan, stepfun-ai",
 		Chat: "https://api.stepfun.ai/step_plan/v1", Anthropic: "https://api.stepfun.ai/step_plan",
 		Website: "https://platform.stepfun.ai", KeysURL: "https://platform.stepfun.ai/interface-key",
 		RegionLabel: "Plan", KeyPlans: true, Regions: []Region{
 			{ID: "plan", Name: "Step Plan", Chat: "https://api.stepfun.ai/step_plan/v1", Anthropic: "https://api.stepfun.ai/step_plan"},
 			{ID: "api", Name: "Pay as you go", Chat: "https://api.stepfun.ai/v1", Anthropic: "https://api.stepfun.ai"},
-		}},
-	{ID: "stepfun-cn", Name: "StepFun (China)", Icon: "stepfun", Kind: KindVendor, Catalog: "stepfun-step-plan, stepfun",
+		},
+	},
+	{
+		ID: "stepfun-cn", Name: "StepFun (China)", Icon: "stepfun", Kind: KindVendor, Catalog: "stepfun-step-plan, stepfun",
 		Chat: "https://api.stepfun.com/step_plan/v1", Anthropic: "https://api.stepfun.com/step_plan",
 		Website: "https://platform.stepfun.com", KeysURL: "https://platform.stepfun.com/interface-key",
 		RegionLabel: "Plan", KeyPlans: true, Regions: []Region{
 			{ID: "plan", Name: "Step Plan", Chat: "https://api.stepfun.com/step_plan/v1", Anthropic: "https://api.stepfun.com/step_plan"},
 			{ID: "api", Name: "Pay as you go", Chat: "https://api.stepfun.com/v1", Anthropic: "https://api.stepfun.com"},
-		}},
+		},
+	},
 	// Xiaomi MiMo (#174): a Token Plan's tp- key is spent at its region's
 	// own host (China, Singapore, Europe), pay as you go at api.xiaomimimo.com;
 	// each serves chat completions, Responses and Anthropic messages. Each
@@ -364,7 +417,8 @@ var presets = []PresetDef{
 	// xiaomi's alone (#1873). The preset's is plan-cn's, the region its
 	// endpoints are at, which a provider saved before the regions had their
 	// own still holds and so follows its region.
-	{ID: "xiaomi", Name: "Xiaomi MiMo", Icon: "mimocode", Kind: KindVendor, Catalog: "xiaomi-token-plan-cn, xiaomi",
+	{
+		ID: "xiaomi", Name: "Xiaomi MiMo", Icon: "mimocode", Kind: KindVendor, Catalog: "xiaomi-token-plan-cn, xiaomi",
 		Chat: "https://token-plan-cn.xiaomimimo.com/v1", Responses: "https://token-plan-cn.xiaomimimo.com/v1", Anthropic: "https://token-plan-cn.xiaomimimo.com/anthropic",
 		Note:    "Token Plan · pay as you go",
 		Website: "https://platform.xiaomimimo.com", KeysURL: "https://platform.xiaomimimo.com/token-plan",
@@ -373,7 +427,8 @@ var presets = []PresetDef{
 			{ID: "plan-sgp", Name: "Plan · Singapore", Chat: "https://token-plan-sgp.xiaomimimo.com/v1", Responses: "https://token-plan-sgp.xiaomimimo.com/v1", Anthropic: "https://token-plan-sgp.xiaomimimo.com/anthropic", Catalog: "xiaomi-token-plan-sgp, xiaomi"},
 			{ID: "plan-ams", Name: "Plan · Europe", Chat: "https://token-plan-ams.xiaomimimo.com/v1", Responses: "https://token-plan-ams.xiaomimimo.com/v1", Anthropic: "https://token-plan-ams.xiaomimimo.com/anthropic", Catalog: "xiaomi-token-plan-ams, xiaomi"},
 			{ID: "api", Name: "Pay as you go", Chat: "https://api.xiaomimimo.com/v1", Responses: "https://api.xiaomimimo.com/v1", Anthropic: "https://api.xiaomimimo.com/anthropic", Catalog: "xiaomi"},
-		}},
+		},
+	},
 	// Meituan's LongCat API platform (hoobnn on Discord): its own LongCat
 	// models at api.longcat.chat, one host for longcat.chat's and
 	// longcat.ai's accounts, chat completions and Responses under
@@ -381,21 +436,25 @@ var presets = []PresetDef{
 	// Bearer on both (x-api-key alone is "missing_api_key"); its list is
 	// /openai/v1/models (API 文档 api-docs, api/models, cc-switch, read
 	// 11-02).
-	{ID: "longcat", Name: "LongCat", Icon: "longcat", Kind: KindVendor, Catalog: "longcat",
+	{
+		ID: "longcat", Name: "LongCat", Icon: "longcat", Kind: KindVendor, Catalog: "longcat",
 		Chat: "https://api.longcat.chat/openai/v1", Responses: "https://api.longcat.chat/openai/v1", Anthropic: "https://api.longcat.chat/anthropic",
-		Website: "https://longcat.chat/platform/docs/zh/api-docs", KeysURL: "https://longcat.chat/platform/api_keys"},
+		Website: "https://longcat.chat/platform/docs/zh/api-docs", KeysURL: "https://longcat.chat/platform/api_keys",
+	},
 	// China Telecom's 星辰MaaS on 天翼AI开放平台 (qtwaiter on X): its own
 	// Xing and TeleChat models at api-maas.teleai.com.cn/v1, chat
 	// completions, Responses and Anthropic messages at one address, a key
 	// as a Bearer (首次调用 API, 标准模型接入文档, 兼容 Responses API, 接入
 	// Agent 工具, read 12-05). No doc names a /models list, so the models
 	// are the three its docs give, ids as written (they are case-sensitive).
-	{ID: "teleai", Name: "TeleAI", Icon: "teleai-color", Kind: KindVendor,
+	{
+		ID: "teleai", Name: "TeleAI", Icon: "teleai-color", Kind: KindVendor,
 		Chat: "https://api-maas.teleai.com.cn/v1", Responses: "https://api-maas.teleai.com.cn/v1", Anthropic: "https://api-maas.teleai.com.cn",
 		Note:    "星辰MaaS · 中国电信",
 		Website: "https://www.teleai.com.cn/docOverview", KeysURL: "https://console.teleai.com.cn/model-service-web/system-management/api-key",
 		NoList: true,
-		Models: []string{"Xing4.0-29B-A4B", "TeleChat3-438B-A24B", "Xing4.1-Preview"}},
+		Models: []string{"Xing4.0-29B-A4B", "TeleChat3-438B-A24B", "Xing4.1-Preview"},
+	},
 	// Baidu Qianfan: a personal and an enterprise Token Plan, each at its
 	// own endpoints under qianfan.baidubce.com on a key of its own; pay as
 	// you go is the v2 API at the host's root, which serves its model list
@@ -403,19 +462,25 @@ var presets = []PresetDef{
 	// models given are the plans' union as each documents them, with
 	// deepseek-v4-flash, deepseek-v3.2 and glm-5 the enterprise plan's
 	// alone; qianfan-code-latest is whichever the console has picked.
-	{ID: "baidu-qianfan", Name: "Baidu Qianfan", Icon: "baiducloud-color", Kind: KindVendor,
+	{
+		ID: "baidu-qianfan", Name: "Baidu Qianfan", Icon: "baiducloud-color", Kind: KindVendor,
 		Chat: "https://qianfan.baidubce.com/v2/tokenplan/personal", Responses: "https://qianfan.baidubce.com/v2/tokenplan/personal", Anthropic: "https://qianfan.baidubce.com/anthropic/tokenplan/personal",
 		Note:    "Token Plan · pay as you go",
 		Website: "https://cloud.baidu.com/doc/qianfan/s/Dmrabu8b6", KeysURL: "https://console.bce.baidu.com/qianfan/resource/token-plan",
 		RegionLabel: "Plan", KeyPlans: true, Regions: []Region{
 			{ID: "personal", Name: "Token Plan Personal", Chat: "https://qianfan.baidubce.com/v2/tokenplan/personal", Responses: "https://qianfan.baidubce.com/v2/tokenplan/personal", Anthropic: "https://qianfan.baidubce.com/anthropic/tokenplan/personal"},
 			{ID: "team", Name: "Token Plan Enterprise", Chat: "https://qianfan.baidubce.com/v2/tokenplan/team", Responses: "https://qianfan.baidubce.com/v2/tokenplan/team", Anthropic: "https://qianfan.baidubce.com/anthropic/tokenplan/team"},
-			{ID: "api", Name: "Pay as you go", Chat: "https://qianfan.baidubce.com/v2", Responses: "https://qianfan.baidubce.com/v2", Anthropic: "https://qianfan.baidubce.com/anthropic",
-				Lists: true, KeysURL: "https://console.bce.baidu.com/iam/#/iam/apikey/list"},
+			{
+				ID: "api", Name: "Pay as you go", Chat: "https://qianfan.baidubce.com/v2", Responses: "https://qianfan.baidubce.com/v2", Anthropic: "https://qianfan.baidubce.com/anthropic",
+				Lists: true, KeysURL: "https://console.bce.baidu.com/iam/#/iam/apikey/list",
+			},
 		},
 		NoList: true,
-		Models: []string{"qianfan-code-latest", "deepseek-v4.1-flash", "deepseek-v4-pro", "deepseek-v4-pro-0813",
-			"deepseek-v4-flash", "deepseek-v4-flash-0731", "deepseek-v3.2", "glm-5.3", "glm-5.3-flash", "glm-5.2", "glm-5.1", "glm-5"}},
+		Models: []string{
+			"qianfan-code-latest", "deepseek-v4.1-flash", "deepseek-v4-pro", "deepseek-v4-pro-0813",
+			"deepseek-v4-flash", "deepseek-v4-flash-0731", "deepseek-v3.2", "glm-5.3", "glm-5.3-flash", "glm-5.2", "glm-5.1", "glm-5",
+		},
+	},
 	// Tencent Cloud (Jorben on Discord: one Tencent Cloud, its plan and
 	// pay as you go picked inside it, as Xiaomi MiMo's are), once three
 	// presets, whose ids still name it, each at its region (presetAliases):
@@ -451,36 +516,51 @@ var presets = []PresetDef{
 	// messages at /v1/messages, with its list at /v1/models. It serves Hy
 	// and other makers' models (DeepSeek, GLM, Kimi, MiniMax, Qwen …):
 	// Hosts, and models.dev's tencent-tokenhub for their names and prices.
-	{ID: "tencent-cloud", Name: "Tencent Cloud", Icon: "tencentcloud-color", Kind: KindVendor, Hosts: true,
+	{
+		ID: "tencent-cloud", Name: "Tencent Cloud", Icon: "tencentcloud-color", Kind: KindVendor, Hosts: true,
 		Chat: "https://tokenhub.tencentmaas.com/plan/v3", Responses: "https://tokenhub.tencentmaas.com/plan/v3", Anthropic: "https://tokenhub.tencentmaas.com/plan/anthropic",
 		Note:    "Token Plan · pay as you go",
 		Website: "https://cloud.tencent.com/document/product/1823/130060", KeysURL: "https://console.cloud.tencent.com/tokenhub/tokenplan",
 		KeyPlans: true, Regions: []Region{
-			{ID: "plan", Name: "Plan · China", Chat: "https://tokenhub.tencentmaas.com/plan/v3", Responses: "https://tokenhub.tencentmaas.com/plan/v3", Anthropic: "https://tokenhub.tencentmaas.com/plan/anthropic",
+			{
+				ID: "plan", Name: "Plan · China", Chat: "https://tokenhub.tencentmaas.com/plan/v3", Responses: "https://tokenhub.tencentmaas.com/plan/v3", Anthropic: "https://tokenhub.tencentmaas.com/plan/anthropic",
 				Website: "https://cloud.tencent.com/document/product/1823/130060", KeysURL: "https://console.cloud.tencent.com/tokenhub/tokenplan",
 				Catalog: "tencent-token-plan, tencent-tokenhub",
-				Models: []string{"tc-code-latest", "auto", "hy4", "hy4-flash", "hy3",
+				Models: []string{
+					"tc-code-latest", "auto", "hy4", "hy4-flash", "hy3",
 					"glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "glm-5.2",
 					"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3", "kimi-k2.7-code", "kimi-k2.7-code-highspeed", "kimi-k2.6",
 					"deepseek-v4.1-flash-1017", "deepseek-v4.1-flash", "deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-v4-pro-202606",
-					"minimax-m3.1-flash", "minimax-m3", "mimo-v2.6-pro", "mimo-v2.6-flash"}},
-			{ID: "cn", Name: "Pay as you go · China", Chat: "https://tokenhub.tencentmaas.com/v1", Responses: "https://tokenhub.tencentmaas.com/v1", Anthropic: "https://tokenhub.tencentmaas.com",
-				Website: "https://cloud.tencent.com/document/product/1823/130078", KeysURL: "https://console.cloud.tencent.com/tokenhub/apikey", Catalog: "tencent-tokenhub"},
-			{ID: "intl", Name: "Pay as you go · Global", Chat: "https://tokenhub-intl.tencentmaas.com/v1", Responses: "https://tokenhub-intl.tencentmaas.com/v1", Anthropic: "https://tokenhub-intl.tencentmaas.com",
-				Website: "https://www.tencentcloud.com/document/product/1300/78939", KeysURL: "https://console.tencentcloud.com/tokenhub/apikey", Catalog: "tencent-tokenhub"},
-			{ID: "enterprise-intl", Name: "Enterprise plan · Global", Chat: "https://tokenhub-intl.tencentmaas.com/plan/v3", Responses: "https://tokenhub-intl.tencentmaas.com/plan/v3", Anthropic: "https://tokenhub-intl.tencentmaas.com/plan/anthropic",
+					"minimax-m3.1-flash", "minimax-m3", "mimo-v2.6-pro", "mimo-v2.6-flash",
+				},
+			},
+			{
+				ID: "cn", Name: "Pay as you go · China", Chat: "https://tokenhub.tencentmaas.com/v1", Responses: "https://tokenhub.tencentmaas.com/v1", Anthropic: "https://tokenhub.tencentmaas.com",
+				Website: "https://cloud.tencent.com/document/product/1823/130078", KeysURL: "https://console.cloud.tencent.com/tokenhub/apikey", Catalog: "tencent-tokenhub",
+			},
+			{
+				ID: "intl", Name: "Pay as you go · Global", Chat: "https://tokenhub-intl.tencentmaas.com/v1", Responses: "https://tokenhub-intl.tencentmaas.com/v1", Anthropic: "https://tokenhub-intl.tencentmaas.com",
+				Website: "https://www.tencentcloud.com/document/product/1300/78939", KeysURL: "https://console.tencentcloud.com/tokenhub/apikey", Catalog: "tencent-tokenhub",
+			},
+			{
+				ID: "enterprise-intl", Name: "Enterprise plan · Global", Chat: "https://tokenhub-intl.tencentmaas.com/plan/v3", Responses: "https://tokenhub-intl.tencentmaas.com/plan/v3", Anthropic: "https://tokenhub-intl.tencentmaas.com/plan/anthropic",
 				Website: "https://cloud.tencent.com/document/product/1823/130659", KeysURL: "https://console.tencentcloud.com/tokenhub/tokenplan",
-				Models: []string{"auto", "hy4", "hy4-flash",
+				Models: []string{
+					"auto", "hy4", "hy4-flash",
 					"glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "glm-5.2",
 					"kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3", "kimi-k2.7-code", "kimi-k2.7-code-highspeed",
 					"deepseek-v4.1-flash-1017", "deepseek-v4.1-flash", "deepseek-v4-pro", "deepseek-v4-pro-0813", "deepseek-v4-pro-202606",
-					"minimax-m3.1-flash", "minimax-m3", "mimo-v2.6-pro", "mimo-v2.6-flash"}},
-		}},
+					"minimax-m3.1-flash", "minimax-m3", "mimo-v2.6-pro", "mimo-v2.6-flash",
+				},
+			},
+		},
+	},
 	// Huawei Cloud MaaS's Token Plan: personal accounts in 西南-贵阳一, its
 	// quota spent only at the plan's own endpoints under /plan (v2 for chat
 	// completions, anthropic for messages; its Claude Code, OpenClaw, Cherry
 	// Studio and CodeArts pages), a MaaS key to either. No Responses.
-	{ID: "huaweicloud", Name: "Huawei Cloud MaaS", Short: "Huawei Cloud", Icon: "huaweicloud-color", Kind: KindVendor,
+	{
+		ID: "huaweicloud", Name: "Huawei Cloud MaaS", Short: "Huawei Cloud", Icon: "huaweicloud-color", Kind: KindVendor,
 		Chat: "https://api.modelarts-maas.com/plan/v2", Anthropic: "https://api.modelarts-maas.com/plan/anthropic",
 		Note:    "Token Plan · Southwest China (Guiyang 1)",
 		Website: "https://support.huaweicloud.com/Token-plan-maas/tokenplan-maas-0001.html", KeysURL: "https://console.huaweicloud.com/modelarts/?#/model-studio/authmanage",
@@ -488,7 +568,8 @@ var presets = []PresetDef{
 			{ID: "plan", Name: "Token Plan", Chat: "https://api.modelarts-maas.com/plan/v2", Anthropic: "https://api.modelarts-maas.com/plan/anthropic"},
 			{ID: "api", Name: "Pay as you go", Chat: "https://api.modelarts-maas.com/openai/v1", Anthropic: "https://api.modelarts-maas.com/anthropic"},
 		},
-		Models: []string{"glm-5.3", "glm-5.1", "kimi-k2.6", "deepseek-v4.1-flash", "deepseek-v4-flash"}},
+		Models: []string{"glm-5.3", "glm-5.1", "kimi-k2.6", "deepseek-v4.1-flash", "deepseek-v4-flash"},
+	},
 	// Volcengine Ark (火山方舟): a Coding Plan's quota is spent only at
 	// /api/coding/v3 (chat completions and Responses; its Codex page sets
 	// wire_api "responses") and /api/coding (messages), an Agent Plan's only
@@ -498,33 +579,50 @@ var presets = []PresetDef{
 	// written: no /v1 goes on them. Coding's /models lists Ark's general
 	// catalog, not the plan's models; Agent's returns 404, or 401 to the
 	// plan's key. Only pay-as-you-go's /models is asked.
-	{ID: "volcengine", Name: "Volcengine Ark", Icon: "volcengine-color", Kind: KindVendor,
+	{
+		ID: "volcengine", Name: "Volcengine Ark", Icon: "volcengine-color", Kind: KindVendor,
 		Chat: "https://ark.cn-beijing.volces.com/api/coding/v3", Responses: "https://ark.cn-beijing.volces.com/api/coding/v3", Anthropic: "https://ark.cn-beijing.volces.com/api/coding",
 		Note:    "Volcengine Ark · Coding / Agent Plan",
 		Website: "https://www.volcengine.com/docs/82379/1925114", KeysURL: "https://ark.volcengine.com/region:cn-beijing/apikey",
 		RegionLabel: "Plan", KeyPlans: true, Regions: []Region{
-			{ID: "coding", Name: "Coding Plan", Chat: "https://ark.cn-beijing.volces.com/api/coding/v3", Responses: "https://ark.cn-beijing.volces.com/api/coding/v3", Anthropic: "https://ark.cn-beijing.volces.com/api/coding",
+			{
+				ID: "coding", Name: "Coding Plan", Chat: "https://ark.cn-beijing.volces.com/api/coding/v3", Responses: "https://ark.cn-beijing.volces.com/api/coding/v3", Anthropic: "https://ark.cn-beijing.volces.com/api/coding",
 				Models: arkPlanModels, Images: arkPlanImages, Catalog: "volcengine-coding-plan, volcengine",
-				Embeddings: []string{"doubao-embedding-vision"}},
-			{ID: "agent", Name: "Agent Plan", Chat: "https://ark.cn-beijing.volces.com/api/plan/v3", Responses: "https://ark.cn-beijing.volces.com/api/plan/v3", Anthropic: "https://ark.cn-beijing.volces.com/api/plan",
+				Embeddings: []string{"doubao-embedding-vision"},
+			},
+			{
+				ID: "agent", Name: "Agent Plan", Chat: "https://ark.cn-beijing.volces.com/api/plan/v3", Responses: "https://ark.cn-beijing.volces.com/api/plan/v3", Anthropic: "https://ark.cn-beijing.volces.com/api/plan",
 				Models: arkAgentPlanModels, Images: arkPlanImages, Catalog: "volcengine-coding-plan, volcengine",
 				Embeddings: []string{"doubao-embedding-vision"},
 				Drawers:    []string{"doubao-seedream-5-0-pro", "doubao-seedream-5.0-flash", "doubao-seedream-5.5"},
 				Videos:     []string{"doubao-seedance-2.0", "doubao-seedance-2.0-fast", "doubao-seedance-2.0-mini", "doubao-seedance-2.5", "doubao-seedance-2.5-flash"},
 				// asked at openspeech.bytedance.com on the plan's key, not
 				// at Ark (the gateway's speech_volcengine.go)
-				Speakers: []string{"doubao-seed-tts-2.0"}, Transcribers: []string{"doubao-seed-asr-2.0"}},
+				Speakers: []string{"doubao-seed-tts-2.0"}, Transcribers: []string{"doubao-seed-asr-2.0"},
+			},
 			{ID: "api", Name: "Pay as you go", Chat: "https://ark.cn-beijing.volces.com/api/v3", Responses: "https://ark.cn-beijing.volces.com/api/v3", Lists: true, Catalog: "volcengine"},
 		},
-		NoList: true},
-	{ID: "qwen", Name: "Qwen", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba",
+		// deepseek-v4.1-flash-1214, as both plans' 套餐概览 give it since
+		// 12-18 (上下文窗口 1024K, 最大输出 384K, 文本、图片、视频; its card
+		// in Ark's console said 1049K on 12-15, XYenon). Neither Ark
+		// catalog of models.dev named it on 12-15, and the other vendors'
+		// rows for it disagree (Venice's 1,000,000 and 262,144), so the
+		// window is Ark's own; 384,000 is the plans' deepseek-v4.1-flash's.
+		Facts:  map[string]PlanFact{"deepseek-v4.1-flash-1214": {Context: 1_048_576, Output: 384_000, Images: true}},
+		NoList: true,
+	},
+	{
+		ID: "qwen", Name: "Qwen", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba",
 		Chat: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", Anthropic: "https://dashscope-intl.aliyuncs.com/apps/anthropic",
 		Note:    "DashScope · intl",
-		Website: "https://modelstudio.console.alibabacloud.com", KeysURL: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key"},
-	{ID: "qwen-cn", Name: "Qwen (China)", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba",
+		Website: "https://modelstudio.console.alibabacloud.com", KeysURL: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+	},
+	{
+		ID: "qwen-cn", Name: "Qwen (China)", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba",
 		Chat: "https://dashscope.aliyuncs.com/compatible-mode/v1", Anthropic: "https://dashscope.aliyuncs.com/apps/anthropic",
 		Note:    "DashScope · China",
-		Website: "https://bailian.console.aliyun.com", KeysURL: "https://bailian.console.aliyun.com/?tab=model#/api-key"},
+		Website: "https://bailian.console.aliyun.com", KeysURL: "https://bailian.console.aliyun.com/?tab=model#/api-key",
+	},
 	// Alibaba's Token Plan is sold twice, each on a key of its own (sk-sp-)
 	// that only its own host takes, serving chat completions and Anthropic
 	// messages: on the Qwen AI platform (platform.qianwenai.com) at
@@ -535,32 +633,40 @@ var presets = []PresetDef{
 	// aliyuncs.com read the plan's credits with the account's AccessKey
 	// (alibaba_usage.go); the Qwen AI platform's with a sign-in to the
 	// platform, as its own QianWen CLI does (qianwen_plan.go).
-	{ID: "qwen-token-plan", Name: "Qwen Token Plan", Short: "Qwen Plan", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba-token-plan-cn, alibaba",
+	{
+		ID: "qwen-token-plan", Name: "Qwen Token Plan", Short: "Qwen Plan", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba-token-plan-cn, alibaba",
 		Chat: "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1", Anthropic: "https://token-plan.maas.qianwenaiapi.com/apps/anthropic",
 		Note:    "Qwen AI platform · subscription",
 		Website: "https://platform.qianwenai.com/docs/token-plan/overview", KeysURL: "https://platform.qianwenai.com/home/analytics/token-plan/individual",
 		Models:  alibabaPlanModels,
-		Drawers: alibabaPlanDrawers, Videos: alibabaPlanVideos, Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers},
-	// Bailian's also answers its decision model, decision-model-preview, on
+		Drawers: alibabaPlanDrawers, Videos: alibabaPlanVideos, Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers,
+	},
+	// Bailian's also serves the OpenAI Responses API at the same
+	// /compatible-mode/v1 base (Codex guide sets wire_api = "responses",
+	// #9203), and answers its decision model, decision-model, on
 	// System One at /compatible-mode/v1/systemone with the same key
 	// (token-plan-decision-model; the personal plan only), so a routing
 	// group can be classified by it
-	{ID: "bailian-token-plan", Name: "Bailian Token Plan", Short: "Bailian Plan", Icon: "bailian-color", Kind: KindVendor, Catalog: "alibaba-token-plan-cn, alibaba",
-		Chat: "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1", Anthropic: "https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic",
-		Decide:  "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+	{
+		ID: "bailian-token-plan", Name: "Bailian Token Plan", Short: "Bailian Plan", Icon: "bailian-color", Kind: KindVendor, Catalog: "alibaba-token-plan-cn, alibaba",
+		Chat: bailianTokenPlanBase, Responses: bailianTokenPlanBase, Anthropic: "https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic",
+		Decide:  bailianTokenPlanBase,
 		Note:    "Alibaba Cloud Bailian · subscription",
 		Website: "https://help.aliyun.com/zh/model-studio/token-plan-overview", KeysURL: "https://bailian.console.aliyun.com/cn-beijing/subscription/token-plan/personal",
 		Models:  alibabaPlanModels,
-		Drawers: alibabaPlanDrawers, Videos: alibabaPlanVideos, Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers},
+		Drawers: alibabaPlanDrawers, Videos: alibabaPlanVideos, Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers,
+	},
 	// Alibaba Cloud's international Token Plan, the same plan at the
 	// Singapore host (sk-sp- keys, #2940). Its quota is read like Bailian's,
 	// with the account's AccessKey (alibaba_usage.go).
-	{ID: "alibaba-token-plan", Name: "Alibaba Cloud Token Plan", Short: "Alibaba Plan", Icon: "bailian-color", Kind: KindVendor, Catalog: "alibaba-token-plan, alibaba",
+	{
+		ID: "alibaba-token-plan", Name: "Alibaba Cloud Token Plan", Short: "Alibaba Plan", Icon: "bailian-color", Kind: KindVendor, Catalog: "alibaba-token-plan, alibaba",
 		Chat: "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1", Anthropic: "https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic",
 		Note:    "Alibaba Cloud Model Studio · subscription",
 		Website: "https://www.alibabacloud.com/help/en/model-studio/token-plan-personal-quick-start", KeysURL: "https://modelstudio.console.alibabacloud.com/ap-southeast-1/?tab=globalset#/efm/token_plan",
 		Models:  alibabaPlanModels,
-		Drawers: alibabaPlanDrawers, Videos: alibabaPlanVideos, Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers},
+		Drawers: alibabaPlanDrawers, Videos: alibabaPlanVideos, Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers,
+	},
 	// Qwen Cloud (qwencloud.com) is Alibaba's international Qwen platform,
 	// on keys of its own made at home.qwencloud.com, at
 	// {region}.maas.qwencloudapi.com (docs.qwencloud.com, "Regions and
@@ -569,25 +675,31 @@ var presets = []PresetDef{
 	// at token-plan.maas.qwencloudapi.com, Singapore only. Each key gets 401
 	// at the other's host, so the plan is a preset of its own as Alibaba's
 	// other two are. The plan's models are its overview's text models.
-	{ID: "qwencloud-token-plan", Name: "Qwen Cloud Token Plan", Short: "Qwen Cloud Plan", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba-token-plan, alibaba",
+	{
+		ID: "qwencloud-token-plan", Name: "Qwen Cloud Token Plan", Short: "Qwen Cloud Plan", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba-token-plan, alibaba",
 		Chat: "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1", Anthropic: "https://token-plan.maas.qwencloudapi.com/apps/anthropic",
 		Note:    "Qwen Cloud · subscription",
 		Website: "https://docs.qwencloud.com/token-plan/overview", KeysURL: "https://home.qwencloud.com/analytics/token-plan/individual",
 		Models:  alibabaPlanModels,
 		Drawers: append(slices.Clone(alibabaPlanDrawers), "qwen-image-2.0-pro", "qwen-image-2.0"), Videos: alibabaPlanVideos,
-		Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers},
-	{ID: "qwencloud", Name: "Qwen Cloud", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba",
+		Speakers: alibabaPlanSpeakers, Transcribers: alibabaPlanTranscribers,
+	},
+	{
+		ID: "qwencloud", Name: "Qwen Cloud", Icon: "qwen-color", Kind: KindVendor, Catalog: "alibaba",
 		Chat: qwenCloudChat("ap-southeast-1"), Anthropic: qwenCloudAnthropic("ap-southeast-1"),
 		Note:    "Qwen Cloud · pay as you go",
 		Website: "https://docs.qwencloud.com/developer-guides/getting-started/regions", KeysURL: "https://home.qwencloud.com/api-keys",
-		Regions: qwenCloudRegions("ap-southeast-1", "us-east-1", "eu-central-1", "ap-northeast-1", "cn-hongkong", "cn-beijing")},
-	{ID: "mistral", Name: "Mistral", Icon: "mistral-color", Kind: KindVendor, Catalog: "mistral",
+		Regions: qwenCloudRegions("ap-southeast-1", "us-east-1", "eu-central-1", "ap-northeast-1", "cn-hongkong", "cn-beijing"),
+	},
+	{
+		ID: "mistral", Name: "Mistral", Icon: "mistral-color", Kind: KindVendor, Catalog: "mistral",
 		// Responses for a Studio key alone (mistral_responses.go)
 		Chat: mistralBase, Responses: mistralBase,
 		// a Vibe plan's key too (Pro, Student, Team: jtbbtnt54249 on X), got
 		// from the editor's sign-in (mistral_signin.go)
 		Note:    "API key or Vibe plan",
-		Website: "https://console.mistral.ai", KeysURL: "https://console.mistral.ai/api-keys"},
+		Website: "https://console.mistral.ai", KeysURL: "https://console.mistral.ai/api-keys",
+	},
 	// Voyage AI makes embedding and rerank models alone, at
 	// api.voyageai.com/v1/embeddings and /v1/rerank with a Bearer key
 	// (docs.voyageai.com/reference/embeddings-api, reranker-api, read
@@ -595,16 +707,22 @@ var presets = []PresetDef{
 	// embeddings, reranker): the current ones first, then the older ones
 	// it still serves. Its contextualized and multimodal embeddings are on
 	// APIs of their own, which magpie doesn't serve. heatonz on Discord.
-	{ID: "voyage", Name: "Voyage AI", Icon: "voyage-color", Kind: KindVendor,
+	{
+		ID: "voyage", Name: "Voyage AI", Icon: "voyage-color", Kind: KindVendor,
 		Chat:    "https://api.voyageai.com/v1",
 		Website: "https://docs.voyageai.com", KeysURL: "https://dashboard.voyageai.com/organization/api-keys",
 		NoList: true,
-		Embeddings: []string{"voyage-4-large", "voyage-4", "voyage-4-lite", "voyage-code-4", "voyage-finance-2", "voyage-law-2",
-			"voyage-3-large", "voyage-3.5", "voyage-3.5-lite", "voyage-code-3", "voyage-code-2"},
-		Rerankers: []string{"rerank-3", "rerank-3-lite", "rerank-2.5", "rerank-2.5-lite"}},
-	{ID: "groq", Name: "Groq", Icon: "groq", Kind: KindVendor, Catalog: "groq", Hosts: true,
+		Embeddings: []string{
+			"voyage-4-large", "voyage-4", "voyage-4-lite", "voyage-code-4", "voyage-finance-2", "voyage-law-2",
+			"voyage-3-large", "voyage-3.5", "voyage-3.5-lite", "voyage-code-3", "voyage-code-2",
+		},
+		Rerankers: []string{"rerank-3", "rerank-3-lite", "rerank-2.5", "rerank-2.5-lite"},
+	},
+	{
+		ID: "groq", Name: "Groq", Icon: "groq", Kind: KindVendor, Catalog: "groq", Hosts: true,
 		Chat: "https://api.groq.com/openai/v1", Responses: "https://api.groq.com/openai/v1",
-		Website: "https://console.groq.com", KeysURL: "https://console.groq.com/keys"},
+		Website: "https://console.groq.com", KeysURL: "https://console.groq.com/keys",
+	},
 	// Amazon Bedrock (#176), with a Bedrock API key (AWS_BEARER_TOKEN_BEDROCK),
 	// or an AWS access key in its place that signs each request with SigV4
 	// (#7687, SignsWithAccessKey): its runtime serves Claude on Anthropic's messages at
@@ -616,19 +734,23 @@ var presets = []PresetDef{
 	// id there), then the in-region ids of the others, which not every
 	// region serves (gpt-oss isn't in ap-southeast-1); one kept in a
 	// geography (us., eu., apac., jp., au.) is typed in by hand.
-	{ID: "bedrock", Name: "Amazon Bedrock", Icon: "bedrock-color", Kind: KindVendor,
+	{
+		ID: "bedrock", Name: "Amazon Bedrock", Icon: "bedrock-color", Kind: KindVendor,
 		Chat: bedrockChat("us-east-1"), Responses: bedrockChat("us-east-1"), Anthropic: bedrockAnthropic("us-east-1"),
 		Note:    "Bedrock API key",
 		Website: "https://aws.amazon.com/bedrock/", KeysURL: "https://console.aws.amazon.com/bedrock/home#/api-keys",
 		Regions: bedrockRegions("us-east-1", "us-east-2", "us-west-2", "eu-central-1", "eu-west-1", "eu-west-3",
 			"ap-northeast-1", "ap-southeast-1", "ap-southeast-2", "ap-south-1"),
 		NoList: true,
-		Models: []string{"global.anthropic.claude-opus-5-5", "global.anthropic.claude-sonnet-5-5", "global.anthropic.claude-sonnet-5", "global.anthropic.claude-opus-5",
+		Models: []string{
+			"global.anthropic.claude-opus-5-5", "global.anthropic.claude-sonnet-5-5", "global.anthropic.claude-sonnet-5", "global.anthropic.claude-opus-5",
 			"global.anthropic.claude-fable-5-2", "global.anthropic.claude-fable-5-1", "global.anthropic.claude-opus-4-8", "global.anthropic.claude-opus-4-7",
 			"global.anthropic.claude-haiku-4-5-20251001-v1:0",
 			"global.openai.gpt-6-astra", "global.openai.gpt-6-sol", "global.openai.gpt-6-luna",
 			"openai.gpt-oss-120b-1:0", "openai.gpt-oss-20b-1:0", "qwen.qwen3-coder-480b-a35b-v1:0", "deepseek.v3.2",
-			"moonshotai.kimi-k2.5", "zai.glm-5", "minimax.minimax-m2.5"}},
+			"moonshotai.kimi-k2.5", "zai.glm-5", "minimax.minimax-m2.5",
+		},
+	},
 	// Amazon Bedrock's Mantle endpoint (@marktoown on X), with the same
 	// Bedrock API key or AWS access key (signed for "bedrock-mantle"): OpenAI's chat completions and Responses at /v1 (some
 	// models at /openai/v1, which the gateway picks per model: MantleBase)
@@ -639,31 +761,37 @@ var presets = []PresetDef{
 	// among them (Claude Mythos 5, GPT-5.5, Gemma 4, Grok 4.3). The regions
 	// are the commercial ones whose bedrock-mantle host answered on
 	// 2026-10-16; the runtime's eu-west-3 has none.
-	{ID: "bedrock-mantle", Name: "Amazon Bedrock (Mantle)", Short: "Bedrock Mantle", Icon: "bedrock-color", Kind: KindVendor, Hosts: true,
+	{
+		ID: "bedrock-mantle", Name: "Amazon Bedrock (Mantle)", Short: "Bedrock Mantle", Icon: "bedrock-color", Kind: KindVendor, Hosts: true,
 		Chat: mantleOpenAIBase("us-east-1"), Responses: mantleOpenAIBase("us-east-1"), Anthropic: mantleAnthropic("us-east-1"),
 		Note:    "Bedrock API key",
 		Website: "https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html", KeysURL: "https://console.aws.amazon.com/bedrock/home#/api-keys",
 		Regions: mantleRegions("us-east-1", "us-east-2", "us-west-2", "eu-central-1", "eu-central-2", "eu-north-1", "eu-south-1",
 			"eu-west-1", "eu-west-2", "ap-northeast-1", "ap-northeast-2", "ap-south-1", "ap-southeast-1", "ap-southeast-2",
-			"ap-southeast-3", "ap-southeast-4", "sa-east-1")},
+			"ap-southeast-3", "ap-southeast-4", "sa-east-1"),
+	},
 	// Azure OpenAI, at the user's own resource (azure.go): its v1 API under
 	// /openai/v1 for chat completions and Responses, the key in api-key,
 	// its deployments' names as the model ids. It hosts other makers'
 	// models (Kimi, DeepSeek, Grok …), which models.dev lists under it
 	// with no levels, so its list is no maker's word on theirs
-	{ID: AzurePreset, Name: "Azure OpenAI", Icon: "azure-color", Kind: KindVendor, Catalog: "azure, openai", Hosts: true,
+	{
+		ID: AzurePreset, Name: "Azure OpenAI", Icon: "azure-color", Kind: KindVendor, Catalog: "azure, openai", Hosts: true,
 		Note:         "your resource's endpoint and key",
 		Endpoint:     "https://<resource>.openai.azure.com",
 		EndpointHint: "Your resource's endpoint, from Keys and Endpoint in the Azure portal. Once added, magpie asks the resource for its deployments with this key, over its v1 API; the deployments' names are the model ids.",
-		Website:      "https://ai.azure.com", KeysURL: "https://portal.azure.com/#view/Microsoft_Azure_ProjectOxford/CognitiveServicesHub/~/OpenAI"},
+		Website:      "https://ai.azure.com", KeysURL: "https://portal.azure.com/#view/Microsoft_Azure_ProjectOxford/CognitiveServicesHub/~/OpenAI",
+	},
 	// Ollama's own hosted models: the local server's API, at ollama.com with
 	// a key. Its decision models (Clef), served at /v1/systemone, are the
 	// ones its /api/tags gives the "decision" capability (ollama_decide.go)
-	{ID: "ollama-cloud", Name: "Ollama Cloud", Icon: "ollama", Kind: KindVendor, Catalog: "ollama-cloud", Hosts: true,
+	{
+		ID: "ollama-cloud", Name: "Ollama Cloud", Icon: "ollama", Kind: KindVendor, Catalog: "ollama-cloud", Hosts: true,
 		Chat: "https://ollama.com/v1", Anthropic: "https://ollama.com",
 		Decide:  "https://ollama.com/v1",
 		Note:    "cloud models, with an API key",
-		Website: "https://docs.ollama.com/cloud", KeysURL: "https://ollama.com/settings/keys"},
+		Website: "https://docs.ollama.com/cloud", KeysURL: "https://ollama.com/settings/keys",
+	},
 	// Nous Research's Nous Portal (#392): its own Hermes models and other
 	// makers', at inference-api.nousresearch.com/v1, OpenAI's chat
 	// completions with a Portal API key as a Bearer (Hermes Agent's
@@ -671,12 +799,30 @@ var presets = []PresetDef{
 	// anthropic/* models, so Claude Code's requests are translated to chat
 	// completions for every model. Model ids are vendor/model, as its
 	// /v1/models lists them.
-	{ID: "nous", Name: "Nous Portal", Icon: "nousresearch", Kind: KindVendor, Hosts: true,
+	{
+		ID: "nous", Name: "Nous Portal", Icon: "nousresearch", Kind: KindVendor, Hosts: true,
 		Chat:    "https://inference-api.nousresearch.com/v1",
 		Note:    "Nous Research · Hermes and other models",
-		Website: "https://portal.nousresearch.com", KeysURL: "https://portal.nousresearch.com"},
+		Website: "https://portal.nousresearch.com", KeysURL: "https://portal.nousresearch.com",
+	},
 
-	{ID: "openrouter", Name: "OpenRouter", Icon: "openrouter", Kind: KindRelay, Catalog: "openrouter",
+	// Perplexity's Orchestrator API (burp on Discord): its own models and
+	// other makers' (anthropic/…, openai/…, google/…, perplexity/…) on one
+	// Perplexity API key, at api.perplexity.ai/orchestrator: chat
+	// completions under /v1, Anthropic's Messages at the root (its SDK
+	// base URL has no /v1), the list at /v1/models
+	// (docs.perplexity.ai/docs/orchestrator/quickstart, read 12-20). Its
+	// Responses endpoint is stateless and answers 400 to fields that need
+	// server state, so Codex's Responses go through chat completions.
+	{
+		ID: "perplexity", Name: "Perplexity", Icon: "perplexity-color", Kind: KindVendor, Hosts: true,
+		Chat: "https://api.perplexity.ai/orchestrator/v1", Anthropic: "https://api.perplexity.ai/orchestrator",
+		Note:    "Orchestrator API · Perplexity and other models",
+		Website: "https://docs.perplexity.ai/docs/orchestrator/quickstart", KeysURL: "https://console.perplexity.ai/project/keys",
+	},
+
+	{
+		ID: "openrouter", Name: "OpenRouter", Icon: "openrouter", Kind: KindRelay, Catalog: "openrouter",
 		Chat: "https://openrouter.ai/api/v1", Anthropic: "https://openrouter.ai/api",
 		// its decision models (liquid/d1, cloudflare/clef, Jev …), listed
 		// apart from its chat models, answer System One at /systemone, so
@@ -684,22 +830,27 @@ var presets = []PresetDef{
 		Decide:  "https://openrouter.ai/api/v1",
 		Website: "https://openrouter.ai", KeysURL: "https://openrouter.ai/keys",
 		// app attribution, for OpenRouter's rankings and analytics
-		HeaderHints: []string{"HTTP-Referer", "X-OpenRouter-Title"}},
+		HeaderHints: []string{"HTTP-Referer", "X-OpenRouter-Title"},
+	},
 	// Vercel's AI Gateway (Archie627 on X): one key for every maker's
 	// models, as provider/model ids, on OpenAI's chat completions and
 	// Responses at /v1 and Anthropic's Messages at the root, each serving
 	// every model (vercel.com/docs/ai-gateway/sdks-and-apis); its /v1/models
 	// says each row's type (catalog.VercelGateway)
-	{ID: "vercel", Name: "Vercel AI Gateway", Icon: "vercel", Kind: KindRelay, Catalog: "vercel",
+	{
+		ID: "vercel", Name: "Vercel AI Gateway", Icon: "vercel", Kind: KindRelay, Catalog: "vercel",
 		Chat: "https://ai-gateway.vercel.sh/v1", Responses: "https://ai-gateway.vercel.sh/v1", Anthropic: "https://ai-gateway.vercel.sh", Decide: "https://ai-gateway.vercel.sh/v1/decisions",
-		Website: "https://vercel.com/docs/ai-gateway", KeysURL: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys"},
+		Website: "https://vercel.com/docs/ai-gateway", KeysURL: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys",
+	},
 	// GMI Cloud (aiandcloud on X): OpenAI-compatible chat completions at
 	// api.gmi-serving.com/v1, its model list at /v1/models, the key as Bearer
 	// (docs.gmicloud.ai quickstart and LLM API reference). Its docs name no
 	// Responses or Messages endpoint, so only Chat is set
-	{ID: "gmicloud", Name: "GMI Cloud", Icon: "gmicloud", Kind: KindRelay,
+	{
+		ID: "gmicloud", Name: "GMI Cloud", Icon: "gmicloud", Kind: KindRelay,
 		Chat:    "https://api.gmi-serving.com/v1",
-		Website: "https://www.gmicloud.ai", KeysURL: "https://console.gmicloud.ai"},
+		Website: "https://www.gmicloud.ai", KeysURL: "https://console.gmicloud.ai",
+	},
 	// Nebius Token Factory (pinmmis on X), once Nebius AI Studio: open
 	// models of every maker, as vendor/model ids, on OpenAI's chat
 	// completions at api.tokenfactory.nebius.com/v1, the key as Bearer, its
@@ -708,9 +859,11 @@ var presets = []PresetDef{
 	// serves, so only Chat is set. The regional hosts
 	// (api.tokenfactory.<region>.nebius.com, public-serverless) take the
 	// same key; this one serves every model and routes by itself.
-	{ID: "nebius", Name: "Nebius Token Factory", Short: "Nebius", Icon: "nebius", Kind: KindRelay, Catalog: "nebius",
+	{
+		ID: "nebius", Name: "Nebius Token Factory", Short: "Nebius", Icon: "nebius", Kind: KindRelay, Catalog: "nebius",
 		Chat:    "https://api.tokenfactory.nebius.com/v1",
-		Website: "https://docs.tokenfactory.nebius.com", KeysURL: "https://tokenfactory.nebius.com/project/api-keys"},
+		Website: "https://docs.tokenfactory.nebius.com", KeysURL: "https://tokenfactory.nebius.com/project/api-keys",
+	},
 	// Synthetic (dev.synthetic.new/docs/api/overview): open-weights models
 	// hosted on Synthetic's own infrastructure, OpenAI-compatible chat
 	// completions and /models at /openai/v1 and Anthropic-compatible
@@ -718,9 +871,11 @@ var presets = []PresetDef{
 	// returns 404). Keys work for subscriptions and usage-based billing
 	// alike on the same endpoints; subscription windows are read at
 	// /v2/quotas (planquota.go).
-	{ID: "synthetic", Name: "Synthetic", Icon: "synthetic", Kind: KindRelay, Catalog: "synthetic",
+	{
+		ID: "synthetic", Name: "Synthetic", Icon: "synthetic", Kind: KindRelay, Catalog: "synthetic",
 		Chat: "https://api.synthetic.new/openai/v1", Anthropic: "https://api.synthetic.new/anthropic",
-		Website: "https://dev.synthetic.new/docs/api/overview", KeysURL: "https://synthetic.new/settings/api"},
+		Website: "https://dev.synthetic.new/docs/api/overview", KeysURL: "https://synthetic.new/settings/api",
+	},
 	// ai& (jwu323 on X; docs.aiand.com): open models of every maker, as
 	// vendor/model ids, on OpenAI's chat completions at api.aiand.com/v1
 	// and Anthropic's Messages at api.aiand.com (/v1/messages, translated
@@ -730,30 +885,39 @@ var presets = []PresetDef{
 	// are refused) and routes no video or audio, so Responses is left
 	// unset and a Responses client is translated to chat. Keys are made
 	// in the console's API Keys, per organization.
-	{ID: "aiand", Name: "ai&", Icon: "aiand", Kind: KindRelay, Catalog: "aiand",
+	{
+		ID: "aiand", Name: "ai&", Icon: "aiand", Kind: KindRelay, Catalog: "aiand",
 		Chat: "https://api.aiand.com/v1", Anthropic: "https://api.aiand.com",
-		Website: "https://docs.aiand.com", KeysURL: "https://console.aiand.com"},
-	{ID: "opencode-go", Name: "OpenCode Go", Icon: "opencode", Kind: KindRelay, Catalog: "opencode-go",
+		Website: "https://docs.aiand.com", KeysURL: "https://console.aiand.com",
+	},
+	{
+		ID: "opencode-go", Name: "OpenCode Go", Icon: "opencode", Kind: KindRelay, Catalog: "opencode-go",
 		Chat: OpenCodeGoChat, Responses: OpenCodeGoChat, Anthropic: OpenCodeGoAnthropic,
 		// Go's decision models (Jev 1.14, Gemini Decision 1 and GPT-6 Luna
 		// Decision) are served on System One under the same key, while its
 		// model list marks them "type": "decision"
 		Decide:  "https://opencode.ai/inference/go/systemone/v1",
 		Note:    "open coding models, $10/month",
-		Website: "https://opencode.ai/docs/go", KeysURL: "https://opencode.ai/auth"},
+		Website: "https://opencode.ai/docs/go", KeysURL: "https://opencode.ai/auth",
+	},
 	// Cline's plan for open models, at the Cline API with a Cline key: the
 	// API lists only its paid models, not the plan's; the plan's and
 	// Cline's free models come from the feed Cline's own clients list
 	// them from (cline.go)
-	{ID: "clinepass", Name: "ClinePass", Icon: "cline", Kind: KindRelay,
+	{
+		ID: "clinepass", Name: "ClinePass", Icon: "cline", Kind: KindRelay,
 		Chat:    "https://api.cline.bot/api/v1",
 		Note:    "open coding models, $9.99/month",
 		Website: "https://docs.cline.bot/getting-started/clinepass", KeysURL: "https://app.cline.bot",
 		Only: "cline-pass/",
-		Models: []string{"cline-pass/glm-5.3", "cline-pass/glm-5.3-flash", "cline-pass/kimi-k3", "cline-pass/deepseek-v4-pro",
+		Models: []string{
+			"cline-pass/glm-5.3", "cline-pass/glm-5.3-flash", "cline-pass/kimi-k3", "cline-pass/deepseek-v4-pro",
 			"cline-pass/deepseek-v4.1-flash", "cline-pass/mimo-v2.5", "cline-pass/mimo-v2.5-pro", "cline-pass/minimax-m3",
-			"cline-pass/muse-spark-1.3-contributor", "cline-pass/qwen3.8-max", "cline-pass/qwen3.7-max", "cline-pass/qwen3.7-plus"}},
-	{ID: "opencode-zen", Name: "OpenCode Zen", Icon: "opencode", Kind: KindRelay, Catalog: "opencode", NoKey: true,
+			"cline-pass/muse-spark-1.3-contributor", "cline-pass/qwen3.8-max", "cline-pass/qwen3.7-max", "cline-pass/qwen3.7-plus",
+		},
+	},
+	{
+		ID: "opencode-zen", Name: "OpenCode Zen", Icon: "opencode", Kind: KindRelay, Catalog: "opencode", NoKey: true,
 		KeyHint: "optional: free models need no key",
 		Chat:    "https://opencode.ai/zen/v1", Responses: "https://opencode.ai/zen/v1", Anthropic: "https://opencode.ai/zen",
 		// TypeSafe's Jev (jev-1.13, jev-1.13-free) is no chat model there:
@@ -763,26 +927,35 @@ var presets = []PresetDef{
 		Decide: "https://opencode.ai/zen/v1",
 		// its free models (-free, big-pickle) are served to OpenCode
 		// alone, which magpie asks them as (OpenCodeFree)
-		Website: "https://opencode.ai/docs/zen", KeysURL: "https://opencode.ai/auth"},
+		Website: "https://opencode.ai/docs/zen", KeysURL: "https://opencode.ai/auth",
+	},
 	// Kilo Code's gateway, at the OpenRouter-style API its own clients use
 	// (kilo.go): its free models (isFree, ":free") are served with no key,
 	// as Kilo serves them signed out; a Kilo key reaches the rest
-	{ID: "kilo", Name: "Kilo Gateway", Icon: "kilo", Kind: KindRelay, NoKey: true,
+	{
+		ID: "kilo", Name: "Kilo Gateway", Icon: "kilo", Kind: KindRelay, NoKey: true,
 		Chat:    "https://api.kilo.ai/api/openrouter",
 		Note:    "free models with no key",
 		KeyHint: "optional: free models need no key",
-		Website: "https://kilo.ai/docs/gateway", KeysURL: "https://app.kilo.ai"},
+		Website: "https://kilo.ai/docs/gateway", KeysURL: "https://app.kilo.ai",
+	},
 	// Command Code's Provider API: its Claude models on /messages alone, the
 	// rest on chat and Responses, as its model list says (#93)
-	{ID: "commandcode", Name: "Command Code", Icon: "commandcode", Kind: KindRelay,
+	{
+		ID: "commandcode", Name: "Command Code", Icon: "commandcode", Kind: KindRelay,
 		Chat: "https://api.commandcode.ai/provider/v1", Responses: "https://api.commandcode.ai/provider/v1", Anthropic: "https://api.commandcode.ai/provider",
-		Website: "https://commandcode.ai/docs/provider", KeysURL: "https://commandcode.ai/settings/keys"},
-	{ID: "together", Name: "Together AI", Icon: "together-color", Kind: KindRelay, Catalog: "togetherai",
+		Website: "https://commandcode.ai/docs/provider", KeysURL: "https://commandcode.ai/settings/keys",
+	},
+	{
+		ID: "together", Name: "Together AI", Icon: "together-color", Kind: KindRelay, Catalog: "togetherai",
 		Chat:    "https://api.together.xyz/v1",
-		Website: "https://api.together.ai", KeysURL: "https://api.together.ai/settings/api-keys"},
-	{ID: "fireworks", Name: "Fireworks", Icon: "fireworks-color", Kind: KindRelay, Catalog: "fireworks-ai",
+		Website: "https://api.together.ai", KeysURL: "https://api.together.ai/settings/api-keys",
+	},
+	{
+		ID: "fireworks", Name: "Fireworks", Icon: "fireworks-color", Kind: KindRelay, Catalog: "fireworks-ai",
 		Chat:    "https://api.fireworks.ai/inference/v1",
-		Website: "https://fireworks.ai", KeysURL: "https://app.fireworks.ai/settings/users/api-keys"},
+		Website: "https://fireworks.ai", KeysURL: "https://app.fireworks.ai/settings/users/api-keys",
+	},
 	// Fireworks Nexus (CNSA0422 on X): an account and plan of its own at
 	// nexus.fireworks.ai, with keys made there, on the platform's
 	// /inference endpoints, which speak chat completions, Responses and
@@ -798,143 +971,226 @@ var presets = []PresetDef{
 	// for a model named auto (catalog.routerIDs: other vendors' routers),
 	// so agents fell back on their own defaults, Kimi Code's 128K
 	// (CNSA0422 on X).
-	{ID: "fireworks-nexus", Name: "Fireworks Nexus", Short: "Nexus", Icon: "fireworks-color", Kind: KindRelay,
+	{
+		ID: "fireworks-nexus", Name: "Fireworks Nexus", Short: "Nexus", Icon: "fireworks-color", Kind: KindRelay,
 		Chat: "https://api.fireworks.ai/inference/v1", Responses: "https://api.fireworks.ai/inference/v1", Anthropic: "https://api.fireworks.ai/inference",
 		Note:    "Nexus Auto · Pro, Team, Enterprise",
 		Website: "https://docs.fireworks.ai/nexus", KeysURL: "https://nexus.fireworks.ai/settings/api-keys",
 		NoList:      true,
 		Models:      []string{"auto"},
 		Facts:       map[string]PlanFact{"auto": {Context: 1_048_575, Output: 131_072, Images: true}},
-		HeaderHints: []string{"x-anthropic-api-key", "x-openai-api-key"}},
-	{ID: "siliconflow", Name: "SiliconFlow", Icon: "siliconcloud-color", Kind: KindRelay, Catalog: "siliconflow",
+		HeaderHints: []string{"x-anthropic-api-key", "x-openai-api-key"},
+	},
+	{
+		ID: "siliconflow", Name: "SiliconFlow", Icon: "siliconcloud-color", Kind: KindRelay, Catalog: "siliconflow",
 		Chat:    "https://api.siliconflow.cn/v1",
 		Website: "https://cloud.siliconflow.cn", KeysURL: "https://cloud.siliconflow.cn/account/ak",
 		// the international site is another account, keys and balance (in $)
 		KeyPlans: true, Regions: []Region{
 			{ID: "cn", Name: "China", Chat: "https://api.siliconflow.cn/v1"},
-			{ID: "intl", Name: "Global", Chat: "https://api.siliconflow.com/v1",
-				Website: "https://cloud.siliconflow.com", KeysURL: "https://cloud.siliconflow.com/account/ak"},
-		}},
+			{
+				ID: "intl", Name: "Global", Chat: "https://api.siliconflow.com/v1",
+				Website: "https://cloud.siliconflow.com", KeysURL: "https://cloud.siliconflow.com/account/ak",
+			},
+		},
+	},
 	// NVIDIA's hosted NIM endpoints (#197): chat completions only; its
 	// /v1/responses answers for a few models alone, 404 for the rest
-	{ID: "nvidia", Name: "NVIDIA NIM", Icon: "nvidia-color", Kind: KindRelay, Catalog: "nvidia",
+	{
+		ID: "nvidia", Name: "NVIDIA NIM", Icon: "nvidia-color", Kind: KindRelay, Catalog: "nvidia",
 		Chat:    "https://integrate.api.nvidia.com/v1",
-		Website: "https://build.nvidia.com", KeysURL: "https://build.nvidia.com/settings/api-keys"},
+		Website: "https://build.nvidia.com", KeysURL: "https://build.nvidia.com/settings/api-keys",
+	},
 	// 魔搭's API-Inference (#197), a ModelScope access token as the key; not
-	// DashScope, the Qwen presets' API
-	{ID: "modelscope", Name: "ModelScope", Icon: "modelscope-color", Kind: KindRelay, Catalog: "modelscope",
+	// DashScope, the Qwen presets' API. Its international site, ModelScope
+	// Global (modelscope.ai), is another account with tokens, models and
+	// Magicubes of its own at api-inference.modelscope.ai (devjia on
+	// Discord); the id stays, so a provider saved before is China's
+	{
+		ID: "modelscope", Name: "ModelScope", Icon: "modelscope-color", Kind: KindRelay, Catalog: "modelscope",
 		Chat: "https://api-inference.modelscope.cn/v1", Responses: "https://api-inference.modelscope.cn/v1",
 		Note:    "ModelScope · API Inference",
-		Website: "https://modelscope.cn/docs/model-service/API-Inference/intro", KeysURL: "https://modelscope.cn/my/myaccesstoken"},
-	{ID: "aihubmix", Name: "AiHubMix", Icon: "aihubmix-color", Kind: KindRelay,
+		Website: "https://modelscope.cn/docs/model-service/API-Inference/intro", KeysURL: "https://modelscope.cn/my/myaccesstoken",
+		KeyPlans: true, Regions: []Region{
+			{ID: "cn", Name: "China", Chat: "https://api-inference.modelscope.cn/v1", Responses: "https://api-inference.modelscope.cn/v1"},
+			{
+				ID: "intl", Name: "Global", Chat: "https://api-inference.modelscope.ai/v1", Responses: "https://api-inference.modelscope.ai/v1",
+				Website: "https://modelscope.ai/docs/model-service/API-Inference/intro", KeysURL: "https://modelscope.ai/my/myaccesstoken",
+			},
+		},
+	},
+	{
+		ID: "aihubmix", Name: "AiHubMix", Icon: "aihubmix-color", Kind: KindRelay,
 		Chat: "https://aihubmix.com/v1", Anthropic: "https://aihubmix.com",
-		Website: "https://aihubmix.com", KeysURL: "https://console.aihubmix.com/token"},
+		Website: "https://aihubmix.com", KeysURL: "https://console.aihubmix.com/token",
+	},
 	// one key for every vendor's models: Chat on its converter, which
 	// takes any of them; GPT on its own Responses API and Claude on its
 	// own Messages API, each of which serves its family alone (the
 	// model list's type_target says which is which)
-	{ID: "pipellm", Name: "PipeLLM", Icon: "pipellm-color", Kind: KindRelay,
+	{
+		ID: "pipellm", Name: "PipeLLM", Icon: "pipellm-color", Kind: KindRelay,
 		Chat: "https://api.pipellm.ai/openai/v1", Responses: "https://api.pipellm.ai/v1", Anthropic: "https://api.pipellm.ai",
-		Website: "https://www.pipellm.ai", KeysURL: "https://console.pipellm.ai"},
-	{ID: "302ai", Name: "302.AI", Icon: "ai302-color", Kind: KindRelay,
+		Website: "https://www.pipellm.ai", KeysURL: "https://console.pipellm.ai",
+	},
+	{
+		ID: "302ai", Name: "302.AI", Icon: "ai302-color", Kind: KindRelay,
 		Chat: "https://api.302.ai/v1", Anthropic: "https://api.302.ai",
-		Website: "https://302.ai", KeysURL: "https://302.ai/api-keys/list"},
-	{ID: "cherryin", Name: "CherryIN", Icon: "cherryin-color", Kind: KindRelay,
+		Website: "https://302.ai", KeysURL: "https://302.ai/api-keys/list",
+	},
+	{
+		ID: "cherryin", Name: "CherryIN", Icon: "cherryin-color", Kind: KindRelay,
 		Chat: "https://open.cherryin.ai/v1", Responses: "https://open.cherryin.ai/v1", Anthropic: "https://open.cherryin.ai",
-		Website: "https://open.cherryin.ai", KeysURL: "https://open.cherryin.ai/console/token"},
-	{ID: "yylx", Name: "鱼鱼连线", Icon: "yylx", Kind: KindRelay,
+		Website: "https://open.cherryin.ai", KeysURL: "https://open.cherryin.ai/console/token",
+	},
+	{
+		ID: "yylx", Name: "鱼鱼连线", Icon: "yylx", Kind: KindRelay,
 		Chat: "https://app.yylx.io/v1", Anthropic: "https://app.yylx.io",
 		Website: "https://yylx.io", KeysURL: "https://app.yylx.io/keys",
 		Regions: []Region{
 			{ID: "auto", Name: "Auto", Chat: "https://app.yylx.io/v1", Anthropic: "https://app.yylx.io"},
 			{ID: "global", Name: "Global", Chat: "https://global.yylx.io/v1", Anthropic: "https://global.yylx.io"},
 			{ID: "cn", Name: "China Mainland", Chat: "https://cn.yylx.io/v1", Anthropic: "https://cn.yylx.io"},
-		}},
+		},
+	},
 	// a sub2api relay (MindfulReturn on X, 11-14): one root for every
 	// protocol, as its docs/api page gives it, Chat and Responses at /v1
 	// and Messages at the root; a key serves its group's models alone,
 	// which /v1/models lists, and its balance is sub2api's /v1/usage
 	// (balance_probe.go). Its site carries the invite AIGoCode sponsors
 	// magpie with, as Kimi's do.
-	{ID: "aigocode", Name: "AIGoCode", Icon: "aigocode", Kind: KindRelay,
+	{
+		ID: "aigocode", Name: "AIGoCode", Icon: "aigocode", Kind: KindRelay,
 		Chat: "https://api.aigocode.dev/v1", Responses: "https://api.aigocode.dev/v1", Anthropic: "https://api.aigocode.dev",
-		Website: "https://www.aigocode.net/invite/MAGPIE?utm_source=magpie&utm_medium=app", KeysURL: "https://www.aigocode.net/dashboard/keys"},
+		Website: "https://www.aigocode.net/invite/MAGPIE?utm_source=magpie&utm_medium=app", KeysURL: "https://www.aigocode.net/dashboard/keys",
+	},
 
 	// Jev answers no conversation: it decides which of a routing group's
 	// models takes a turn, and how hard it thinks
-	{ID: "typesafe", Name: "TypeSafe Jev", Icon: "typesafe", Kind: KindVendor,
+	{
+		ID: "typesafe", Name: "TypeSafe Jev", Icon: "typesafe", Kind: KindVendor,
 		Decide:  "https://api.typesafe.ai/v1",
 		Note:    "routes groups · picks model and effort",
-		Website: "https://typesafe.ai", KeysURL: "https://console.typesafe.ai/keys"},
+		Website: "https://typesafe.ai", KeysURL: "https://console.typesafe.ai/keys",
+	},
 	// Jev as the gateways serve it, to a key made there
-	{ID: "vercel-jev", Name: "Jev · Vercel AI Gateway", Icon: "vercel", Kind: KindRelay,
+	{
+		ID: "vercel-jev", Name: "Jev · Vercel AI Gateway", Icon: "vercel", Kind: KindRelay,
 		Decide:  "https://ai-gateway.vercel.sh/typesafe",
 		Note:    "routes groups · picks model and effort",
-		Website: "https://vercel.com/ai-gateway/models/jev", KeysURL: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys"},
+		Website: "https://vercel.com/ai-gateway/models/jev", KeysURL: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys",
+	},
 	// Workers AI also serves Cloudflare's own decision models, Clef and
 	// Clef Flash, on the same key
-	{ID: "cloudflare-jev", Name: "Cloudflare Workers AI · Jev, Clef", Icon: "cloudflare-color", Kind: KindRelay,
+	{
+		ID: "cloudflare-jev", Name: "Cloudflare Workers AI · Jev, Clef", Icon: "cloudflare-color", Kind: KindRelay,
 		Decide:  "https://api.cloudflare.com/client/v4",
 		Note:    "routes groups · picks model and effort",
-		Website: "https://developers.cloudflare.com/ai/models/typesafe/jev/", KeysURL: "https://dash.cloudflare.com/profile/api-tokens"},
+		Website: "https://developers.cloudflare.com/ai/models/typesafe/jev/", KeysURL: "https://dash.cloudflare.com/profile/api-tokens",
+	},
 	// Alibaba Cloud Bailian's decision model (#647), on Jev's System One
 	// API: at the host of the key's workspace (Beijing or Singapore), or
 	// the Token Plan's for its sk-sp- keys
-	{ID: "bailian-decision", Name: "Bailian Decision Model", Short: "Bailian Decision", Icon: "bailian-color", Kind: KindVendor,
+	{
+		ID: "bailian-decision", Name: "Bailian Decision Model", Short: "Bailian Decision", Icon: "bailian-color", Kind: KindVendor,
 		Decide:      bailianWorkspace("cn-beijing"),
 		Note:        "routes groups · picks model and effort",
 		RegionLabel: "Plan", Regions: []Region{
 			{ID: "cn-beijing", Name: "Workspace · Beijing", Decide: bailianWorkspace("cn-beijing")},
-			{ID: "ap-southeast-1", Name: "Workspace · Singapore", Decide: bailianWorkspace("ap-southeast-1"),
-				KeysURL: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key"},
-			{ID: "token-plan", Name: "Token Plan · Beijing", Decide: "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
-				KeysURL: "https://bailian.console.aliyun.com/cn-beijing/subscription/token-plan/personal"},
+			{
+				ID: "ap-southeast-1", Name: "Workspace · Singapore", Decide: bailianWorkspace("ap-southeast-1"),
+				KeysURL: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+			},
+			// the rest of the decision model's regions, as its API doc
+			// lists them (help.aliyun.com/zh/model-studio/decision-model-api):
+			// 美国（弗吉尼亚）, 德国（法兰克福）, 日本（东京）, 中国香港
+			{
+				ID: "us-east-1", Name: "Workspace · Virginia", Decide: bailianWorkspace("us-east-1"),
+				KeysURL: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+			},
+			{
+				ID: "eu-central-1", Name: "Workspace · Frankfurt", Decide: bailianWorkspace("eu-central-1"),
+				KeysURL: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+			},
+			{
+				ID: "ap-northeast-1", Name: "Workspace · Tokyo", Decide: bailianWorkspace("ap-northeast-1"),
+				KeysURL: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+			},
+			{ID: "cn-hongkong", Name: "Workspace · Hong Kong", Decide: bailianWorkspace("cn-hongkong")},
+			{
+				ID: "token-plan", Name: "Token Plan · Beijing", Decide: "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+				KeysURL: "https://bailian.console.aliyun.com/cn-beijing/subscription/token-plan/personal",
+			},
 		},
-		Website: "https://help.aliyun.com/zh/model-studio/decision-model-preview", KeysURL: "https://bailian.console.aliyun.com/?tab=model#/api-key"},
+		Website: "https://help.aliyun.com/zh/model-studio/decision-model-api", KeysURL: "https://bailian.console.aliyun.com/?tab=model#/api-key",
+	},
 	// the same decision model on the Qwen AI platform's pay as you go
 	// (#1506), at maas.qianwenaiapi.com with a key of that platform's
-	{ID: "qwen-decision", Name: "Qwen Decision Model", Short: "Qwen Decision", Icon: "qwen-color", Kind: KindVendor,
+	{
+		ID: "qwen-decision", Name: "Qwen Decision Model", Short: "Qwen Decision", Icon: "qwen-color", Kind: KindVendor,
 		Decide:  "https://maas.qianwenaiapi.com/compatible-mode/v1",
 		Note:    "routes groups · picks model and effort",
-		Website: "https://www.qianwenai.com/models/decision-model-preview", KeysURL: "https://platform.qianwenai.com/home/api-keys"},
+		Website: "https://www.qianwenai.com/models/decision-model", KeysURL: "https://platform.qianwenai.com/home/api-keys",
+	},
 	// Volcengine Ark's System One API, in beta (axelburks on Discord): its
 	// pay-as-you-go /api/v1/systemone, behind the ark-beta-systemone-api
 	// header, answers with doubao-seed-2-1-lite-260915 (ArkDecision) on an
 	// Ark API key. The Coding and Agent Plans' paths don't serve it.
-	{ID: "volcengine-decision", Name: "Volcengine Ark Decision", Short: "Ark Decision", Icon: "volcengine-color", Kind: KindVendor,
+	{
+		ID: "volcengine-decision", Name: "Volcengine Ark Decision", Short: "Ark Decision", Icon: "volcengine-color", Kind: KindVendor,
 		Decide:  "https://ark.cn-beijing.volces.com/api/v1",
 		Note:    "routes groups · picks model and effort",
-		Website: "https://www.volcengine.com/product/ark", KeysURL: "https://ark.volcengine.com/region:cn-beijing/apikey"},
+		Website: "https://www.volcengine.com/product/ark", KeysURL: "https://ark.volcengine.com/region:cn-beijing/apikey",
+	},
+	// Perplexity's deciders (leon38998 on Discord, #4157): Perplexity
+	// Decider v1.3 and its Flash, at POST /v1/decisions with System One's
+	// body, on a Perplexity API key (ViaPerplexity)
+	{
+		ID: "perplexity-decision", Name: "Perplexity Decider", Short: "Perplexity Decider", Icon: "perplexity-color", Kind: KindVendor,
+		Decide:  "https://api.perplexity.ai/v1",
+		Note:    "routes groups · picks model and effort",
+		Website: "https://docs.perplexity.ai/docs/decisions/decisions", KeysURL: "https://console.perplexity.ai",
+	},
 	// its decision models (Nimble, Clef, Tev …), served at /v1/systemone
 	// since 0.35.0, are the ones its /api/tags gives the "decision"
 	// capability (ollama_decide.go)
-	{ID: "ollama", Name: "Ollama", Icon: "ollama", Kind: KindLocal, NoKey: true,
+	{
+		ID: "ollama", Name: "Ollama", Icon: "ollama", Kind: KindLocal, NoKey: true,
 		Chat: "http://localhost:11434/v1", Anthropic: "http://localhost:11434",
 		Decide: "http://localhost:11434/v1",
-		Note:   "your local models", Website: "https://ollama.com"},
-	{ID: "lmstudio", Name: "LM Studio", Icon: "lmstudio", Kind: KindLocal, NoKey: true,
+		Note:   "your local models", Website: "https://ollama.com",
+	},
+	{
+		ID: "lmstudio", Name: "LM Studio", Icon: "lmstudio", Kind: KindLocal, NoKey: true,
 		Chat: "http://localhost:1234/v1",
-		Note: "local server, port 1234 by default", Website: "https://lmstudio.ai"},
+		Note: "local server, port 1234 by default", Website: "https://lmstudio.ai",
+	},
 	// its decision models (Clef, OpenJev), served at /v1/systemone since
 	// 0.7.1, are the ones its /v1/models/status says are (omlx_decide.go)
-	{ID: OMLXPreset, Name: "oMLX", Icon: "omlx", Kind: KindLocal, NoKey: true,
+	{
+		ID: OMLXPreset, Name: "oMLX", Icon: "omlx", Kind: KindLocal, NoKey: true,
 		Chat: "http://localhost:8000/v1", Responses: "http://localhost:8000/v1", Anthropic: "http://localhost:8000",
 		Decide: "http://localhost:8000/v1",
-		Note:   "local server, port 8000 by default", Website: "https://omlx.ai"},
+		Note:   "local server, port 8000 by default", Website: "https://omlx.ai",
+	},
 	// GPUStack (github.com/gpustack/gpustack), a self-hosted model server:
 	// its OpenAI-compatible API is at <server>/v1 (/v1-openai is the legacy
 	// path), a Bearer API key from its UI, and GET /v1/models lists the
 	// ready models the key may use. The server is the user's own: port 80 by
 	// default, on this machine or another.
-	{ID: GPUStackPreset, Name: "GPUStack", Icon: "gpustack", Kind: KindLocal,
+	{
+		ID: GPUStackPreset, Name: "GPUStack", Icon: "gpustack", Kind: KindLocal,
 		Chat: "http://localhost/v1",
-		Note: "your own server and API key", Website: "https://github.com/gpustack/gpustack"},
+		Note: "your own server and API key", Website: "https://github.com/gpustack/gpustack",
+	},
 	// its decision models (Clef, Clef-Flash, Kev, Laya, D1), served at
 	// /v1/systemone, are marked by capabilities in /v1/models (mlxserve_decide.go)
-	{ID: MLXServePreset, Name: "MLX-Serve", Icon: "mlx-serve", Kind: KindLocal, NoKey: true,
+	{
+		ID: MLXServePreset, Name: "MLX-Serve", Icon: "mlx-serve", Kind: KindLocal, NoKey: true,
 		Chat: "http://localhost:11234/v1", Responses: "http://localhost:11234/v1", Anthropic: "http://localhost:11234",
 		Decide: "http://localhost:11234/v1",
-		Note:   "local server, port 11234 by default", Website: "https://github.com/ddalcu/mlx-serve"},
+		Note:   "local server, port 11234 by default", Website: "https://github.com/ddalcu/mlx-serve",
+	},
 	// llama.cpp's llama-server (github.com/ggml-org/llama.cpp,
 	// tools/server): Chat at /v1, Anthropic Messages at /v1/messages (the
 	// root here), no key unless started with --api-key. Port 9931 since
@@ -945,19 +1201,38 @@ var presets = []PresetDef{
 	// magpie's Chat translation, which offers them as functions. Its
 	// decision models, served at /v1/systemone, are marked by
 	// architecture.output_modalities in /v1/models (llamacpp_decide.go).
-	{ID: LlamaCppPreset, Name: "llama.cpp", Icon: "llamacpp", Kind: KindLocal, NoKey: true,
+	{
+		ID: LlamaCppPreset, Name: "llama.cpp", Icon: "llamacpp", Kind: KindLocal, NoKey: true,
 		Chat: "http://localhost:9931/v1", Anthropic: "http://localhost:9931",
 		Decide: "http://localhost:9931/v1",
-		Note:   "local server, port 9931 by default", Website: "https://github.com/ggml-org/llama.cpp"},
+		Note:   "local server, port 9931 by default", Website: "https://github.com/ggml-org/llama.cpp",
+	},
+	// Strata (github.com/Niko1221/Strata, MIT): one local server that
+	// speaks Chat at /v1/chat/completions, Responses at /v1/responses
+	// (built for Codex, custom and namespace tools kept: serve/responses.py)
+	// and Anthropic Messages at /v1/messages (serve/server.py's header and
+	// its "dialects"), so the Anthropic base is the root. `strata launch`
+	// listens on 127.0.0.1:8080 (strata_cli/launch/settings.py DEFAULT_PORT;
+	// the bare serve.server's own default is 8095, an address the user
+	// gives) and asks no key unless one is set for access beyond this
+	// computer (--api-key / STRATA_API_KEY). Its /v1/models rows say
+	// owned_by "strata" and the window as context_length.
+	{
+		ID: StrataPreset, Name: "Strata", Icon: "strata", Kind: KindLocal, NoKey: true,
+		Chat: "http://localhost:8080/v1", Responses: "http://localhost:8080/v1", Anthropic: "http://localhost:8080",
+		Note: "local server, port 8080 by default", Website: "https://github.com/Niko1221/Strata",
+	},
 
 	// another computer's magpie, shared on its network (remote_magpie.go):
 	// its providers, routing groups and usage stay there, each request
 	// goes on in the API the agent spoke
-	{ID: RemoteMagpiePreset, Name: "Remote magpie", Icon: "magpie", Kind: KindRemote,
+	{
+		ID: RemoteMagpiePreset, Name: "Remote magpie", Icon: "magpie", Kind: KindRemote,
 		Note:           "another computer's magpie, shared on its network",
 		Endpoint:       "http://192.168.1.20:3425",
 		EndpointHint:   "The address and API key the other computer's magpie shows in Settings › Network and sharing, under Share on local network. Its models and routing groups are listed here; each request goes on in the API the agent spoke.",
-		EndpointNeeded: "The other magpie's address is needed"},
+		EndpointNeeded: "The other magpie's address is needed",
+	},
 }
 
 func bedrockChat(region string) string {

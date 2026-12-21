@@ -947,8 +947,9 @@ func Status() View {
 				v.SignIn = provider.NotSignedIn(ps)
 			}
 		}
+		v.Parked = st.Parked
 		if c.SignIns {
-			v.SignInsStay, v.Parked = st.SignInsStay, st.Parked
+			v.SignInsStay = st.SignInsStay
 			// one a parked set offers is said there instead
 			for _, p := range st.Parked {
 				v.SignInsStay = slices.DeleteFunc(slices.Clone(v.SignInsStay), func(n string) bool { return slices.Contains(p.Subs, n) })
@@ -1323,7 +1324,7 @@ func hashes(b backup.Bundle) map[string]string {
 			settingsHash = h([]any{s, *b.GatewayKeys, *b.AccountGroups})
 		}
 	}
-	providers := []any{syncedProviders(b.Providers), b.Icons, b.Groups}
+	providers := []any{syncedProviders(b.Providers), b.Icons, syncedGroups(b.Groups)}
 	if b.Searches != nil && len(*b.Searches) > 0 { // as before them, without one
 		providers = append(providers, *b.Searches)
 	}
@@ -1332,6 +1333,9 @@ func hashes(b backup.Bundle) map[string]string {
 	}
 	if len(b.GroupOrder) > 0 { // as before it, when never arranged
 		providers = append(providers, map[string][]string{"groupOrder": b.GroupOrder})
+	}
+	if b.AutoGroups != nil && !b.AutoGroups.Zero() { // as before them, when left as they come
+		providers = append(providers, map[string]provider.AutoGroupChoices{"autoGroups": *b.AutoGroups})
 	}
 	if b.Plugins != nil && len(*b.Plugins) > 0 { // as before them, without one
 		providers = append(providers, map[string][]plugin.Entry{"plugins": *b.Plugins})
@@ -1404,8 +1408,22 @@ func syncedProviders(ps []provider.Provider) []provider.Provider {
 		ps[i].KeepLogin, ps[i].KeepLoginAs, ps[i].SwitchOnly, ps[i].RestartApp = false, "", false, false
 		ps[i].KeepSelf, ps[i].AutoSwitch, ps[i].AutoSwitchSet = false, false, false
 		ps[i].Isolated = false
+		// when it was edited goes with a change, never makes one: a
+		// bundle from before the stamps hashes as it did
+		ps[i].Edited = time.Time{}
 	}
 	return ps
+}
+
+// syncedGroups is gs as they are compared and uploaded: this computer's
+// own Routing-stage pin (First) and local reroute stamp (RoutedAt), kept
+// by Mirror and never synced, left out.
+func syncedGroups(gs []provider.Group) []provider.Group {
+	gs = slices.Clone(gs)
+	for i := range gs {
+		gs[i].First, gs[i].RoutedAt = "", time.Time{}
+	}
+	return gs
 }
 
 // unset says whether b holds nothing of its own in part p: no provider,
@@ -1475,8 +1493,16 @@ func libraryUnset(l *library.Bundle) bool {
 		return true
 	}
 	in := l.Instructions
+	// a set's sub-rules are the user's, empty or not (library/instr_pack.go)
+	for _, m := range l.Subs {
+		if len(m) > 0 {
+			return false
+		}
+	}
 	return blank(l.Texts) && blank(l.Extra) && !in.NoMemory &&
-		!slices.ContainsFunc(in.Sets, func(s library.InstrSet) bool { return s.ID != "" && s.ID != "default" || s.Name != "" || s.File != "" }) &&
+		!slices.ContainsFunc(in.Sets, func(s library.InstrSet) bool {
+			return s.ID != "" && s.ID != "default" || s.Name != "" || s.File != "" || len(s.Subs) > 0
+		}) &&
 		len(l.MCP) == 0 && len(l.Skills) == 0 && lenOf(l.SkillGroups) == 0 &&
 		lenOf(l.Subagents) == 0 && lenOf(l.Commands) == 0 && lenOf(l.Rules) == 0 && lenOf(l.Hooks) == 0 &&
 		lenOf(l.Env) == 0 && lenOf(l.Plugins) == 0 &&
@@ -1547,7 +1573,8 @@ func take(to *backup.Bundle, from backup.Bundle, part string) {
 			}
 			searches = &ss
 		}
-		to.Providers, to.Icons, to.Groups, to.Searches, to.Order, to.GroupOrder = ps, from.Icons, from.Groups, searches, from.Order, from.GroupOrder
+		to.Providers, to.Icons, to.Groups, to.Searches, to.Order, to.GroupOrder = ps, from.Icons, syncedGroups(from.Groups), searches, from.Order, from.GroupOrder
+		to.AutoGroups = from.AutoGroups
 		to.Plugins = from.Plugins
 		if from.Proxies != nil { // the saved proxies the providers name, their passwords as the keys are
 			px := slices.Clone(*from.Proxies)
@@ -1695,6 +1722,11 @@ func bring(b backup.Bundle, part string, own map[string]bool) error {
 		}
 		if err := provider.MirrorGroupOrder(b.GroupOrder); err != nil {
 			return err
+		}
+		if b.AutoGroups != nil { // nil from a magpie before them: the choices here stay
+			if err := provider.MirrorAutoGroupChoices(*b.AutoGroups); err != nil {
+				return err
+			}
 		}
 		// the plugins the providers come from, added here; never taken
 		// away, and one that can't be added is said, not a failed sync
@@ -2166,6 +2198,12 @@ func syncOnce(ctx context.Context, c Config, st *state, pv *Plan) error {
 		remote.Plugins = &kept
 	}
 	merged := remote
+	// the server's file as the last sync left it, for joining providers
+	// changed on both sides
+	base, joinable := backup.Bundle{}, false
+	if !first && L["providers"] != R["providers"] && L["providers"] != st.Local["providers"] && R["providers"] != st.Remote["providers"] {
+		base, joinable = lastSeen(c, st, prev)
+	}
 	var bringIn, here, there []string
 	for _, p := range c.parts() {
 		if L[p] == R[p] || !c.syncs(p) {
@@ -2232,6 +2270,23 @@ func syncOnce(ctx context.Context, c Config, st *state, pv *Plan) error {
 			bringIn = append(bringIn, p)
 			if first {
 				here = append(here, p)
+			}
+		case lc && rc && p == "providers" && !again && joinable:
+			// both: joined provider by provider, each user's edit kept
+			// over magpie's own changes, the newer edit over the older
+			// (join.go)
+			j := joinProviders(base, local, remote, afterW, changed(p, c.Keys), remote.Created)
+			take(&merged, j.mix, p)
+			keepServersOwn(&merged, remote, keep, p)
+			if j.fromThere {
+				remote = withProvidersOf(remote, merged)
+				bringIn = append(bringIn, p)
+			}
+			if j.lostHere {
+				here = append(here, p)
+			}
+			if j.lostThere {
+				there = append(there, p)
 			}
 		case lc && rc: // both: the newer stays
 			if changed(p, c.Keys).After(remote.Created) {

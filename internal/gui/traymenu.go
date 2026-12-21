@@ -185,6 +185,7 @@ var trayDe = map[string]string{
 	"magpie reads its usage only when you refresh it":                         "magpie liest dieses Kontingent nur, wenn du es aktualisierst",
 }
 
+// trayKo is the tray menu and tooltip in Korean.
 var trayKo = map[string]string{
 	"Restart magpie":                       "magpie 다시 시작",
 	"Open magpie":                          "magpie 열기",
@@ -197,28 +198,35 @@ var trayKo = map[string]string{
 	"Pause Gateway":                        "게이트웨이 일시 중지",
 	"Resume Gateway":                       "게이트웨이 재개",
 	"Learn More":                           "자세히 알아보기",
-	"%s used":                              "%s 사용",
-	"%s left":                              "%s 남음",
-	"pace %s":                              "사용 속도 %s",
-	"resets in %s":                         "%s 후 갱신",
-	"%dd %dh":                              "%d일 %d시간",
-	"%dh %dm":                              "%d시간 %d분",
-	"%dm":                                  "%d분",
-	"as of %s, couldn't be read just now":  "%s 기준 · 최신 사용 한도를 확인하지 못했습니다.",
-	"Jan 2 15:04":                          "1월 2일 15:04",
-	"Today in magpie":                      "magpie 오늘",
-	"Last 7 days in magpie":                "magpie 최근 7일",
-	"%d requests":                          "요청 %d건",
-	"%d request":                           "요청 %d건",
-	", %d with no known price":             ", 요금 미확인 %d건",
-	"%s in":                                "입력 %s",
-	"%s out":                               "출력 %s",
-	"%s cached":                            "캐시 %s",
-	"%s tokens (%s)":                       "%s 토큰 (%s)",
-	"Today: no requests yet":               "오늘 요청 내역 없음",
-	"Today: %s":                            "오늘: %s",
+	// the tray icon's tooltip (trayusage.go)
+	"%s used":                             "%s 사용",
+	"%s left":                             "%s 남음",
+	"pace %s":                             "사용 속도 %s",
+	"resets in %s":                        "%s 후 갱신",
+	"reset at %s, not read since":         "%s에 갱신됨 · 이후 사용 한도 미확인",
+	"%dd %dh":                             "%d일 %d시간",
+	"%dh %dm":                             "%d시간 %d분",
+	"%dm":                                 "%d분",
+	"as of %s, couldn't be read just now": "%s 기준 · 최신 사용 한도를 확인하지 못했습니다.",
+	"Jan 2 15:04":                         "1월 2일 15:04",
+	"Today in magpie":                     "magpie 오늘",
+	"Last 7 days in magpie":               "magpie 최근 7일",
+	"%d requests":                         "요청 %d건",
+	"%d request":                          "요청 %d건",
+	", %d with no known price":            ", 요금 미확인 %d건",
+	"%s in":                               "입력 %s",
+	"%s out":                              "출력 %s",
+	"%s cached":                           "캐시 %s",
+	"%s tokens (%s)":                      "%s 토큰 (%s)",
+	"Today: no requests yet":              "오늘 요청 내역 없음",
+	"Today: %s":                           "오늘: %s",
+	// the tooltip's warning (trayEgressTip)
 	"Claude's way out to the internet is in %s, outside Anthropic's supported regions": "Claude의 인터넷 연결 지역(%s)은 Anthropic 지원 지역에 포함되지 않습니다.",
 	"Claude's way out to the internet is %s, outside the ways out you allowed":         "Claude의 인터넷 연결 경로(%s)는 허용 목록에 없습니다.",
+
+	// a ticked card magpie reads no usage of (trayWithheld, plugins#1761)
+	"magpie doesn't read its usage: reading it can get the account suspended": "사용 한도를 확인하면 계정이 정지될 수 있어 magpie에서 확인하지 않습니다.",
+	"magpie reads its usage only when you refresh it":                         "magpie는 새로 고침할 때만 사용 한도를 확인합니다.",
 }
 
 // trayWords are the tray menu's and the tray icon's tooltip's

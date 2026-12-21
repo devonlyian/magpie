@@ -25,11 +25,14 @@
 // sent as memory's is, with the folder the agent started it in, which a
 // page's relative file_path is read from, and the agent's client name,
 // which its versions are recorded under.
+// `magpie mcp hub <agent>` is the MCP router's (gateway.HubMCPPath), for
+// an agent whose own client can't reach 127.0.0.1 (hub.go).
 package browsermcp
 
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -73,7 +76,8 @@ func RunVision(args []string) error {
 	if err != nil {
 		return err
 	}
-	return serveVision(os.Stdin, os.Stdout, gatewayBase(), toLocal)
+	wd, _ := os.Getwd()
+	return serveVision(os.Stdin, os.Stdout, gatewayBase(), wd, toLocal)
 }
 
 // RunMemory serves the memory MCP server on stdin and stdout until stdin
@@ -120,10 +124,10 @@ func RunMailbox(args []string) error {
 }
 
 // serveMailbox passes each line to the gateway's mailbox server, with wd
-// and the client name its initialize gave. A wait takes up to half a
-// minute.
+// and the client name its initialize gave. A wait can run up to five
+// minutes with Streamable HTTP SSE progress heartbeats forwarded to stdout.
 func serveMailbox(in io.Reader, out io.Writer, base, wd string) error {
-	return relay(in, withFolder(&bridge{base: base, path: gateway.MailboxMCPPath, title: "Magpie Mailbox", client: &http.Client{Timeout: 2 * time.Minute}, out: out}, wd))
+	return relay(in, withFolder(&bridge{base: base, path: gateway.MailboxMCPPath, title: "Magpie Mailbox", stream: true, client: &http.Client{Timeout: 10 * time.Minute}, out: out}, wd))
 }
 
 // RunArtifacts serves the artifacts MCP server on stdin and stdout until
@@ -252,6 +256,7 @@ func session() string {
 type message struct {
 	ID     json.RawMessage `json:"id,omitempty"`
 	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
 }
 
 func serve(in io.Reader, out io.Writer, base string) error {
@@ -267,8 +272,7 @@ func serveSearch(in io.Reader, out io.Writer, base string) error {
 // serveVision passes each line to the gateway's image recognition server.
 // A message may hold an image as a data URL, up to what the gateway takes
 // (32 MiB), and a look by a slow model takes minutes.
-func serveVision(in io.Reader, out io.Writer, base string, toLocal func(string) string) error {
-	wd, _ := os.Getwd()
+func serveVision(in io.Reader, out io.Writer, base, wd string, toLocal func(string) string) error {
 	return relay(in, &bridge{base: base, path: gateway.VisionMCPPath, title: "Magpie Image Recognition", client: &http.Client{Timeout: 5 * time.Minute}, out: out,
 		most: 32 << 20, fix: func(b []byte) []byte { return imageFrom(b, wd, toLocal) }})
 }
@@ -415,12 +419,30 @@ func relay(in io.Reader, s *bridge) error {
 		if s.fix != nil {
 			body = s.fix(body)
 		}
+		if s.stream && m.Method == "notifications/cancelled" {
+			s.cancelNotification(m.Params)
+			continue
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		untrack := func() {}
+		if s.stream && len(m.ID) > 0 {
+			untrack = s.track(m.ID, cancel)
+		}
 		wg.Add(1)
 		// calls run side by side, as an agent may send the next before the
 		// last is answered (a ping during a long wait)
 		go func() {
 			defer wg.Done()
-			s.pass(m, body)
+			defer untrack()
+			defer cancel()
+			// a fault in one call answers that call, and ends neither the
+			// relay nor the app it may run in (Serve)
+			defer func() {
+				if p := recover(); p != nil && len(m.ID) > 0 {
+					s.fail(m.ID, fmt.Sprintf("magpie: %v", p))
+				}
+			}()
+			s.pass(ctx, m, body)
 		}()
 	}
 	wg.Wait()
@@ -431,15 +453,75 @@ func relay(in io.Reader, s *bridge) error {
 // path, title naming it when the gateway can't be reached; a session ""
 // sends no session header. most is the longest line it reads (16 MiB when
 // 0), and fix, when set, makes each message what the gateway is sent;
-// header, when set, adds to each request's headers.
+// header, when set, adds to each request's headers. stream, when set, asks
+// for Streamable HTTP SSE responses and writes each event (such as
+// notifications/progress) to out as it arrives, cancelling in-flight HTTP
+// calls on notifications/cancelled. keepSession, when set, sends on every
+// request the Mcp-Session-Id the server answered initialize with, and
+// initialized, when set, is told it once initialize is answered.
 type bridge struct {
 	base, path, title, session string
+	stream                     bool
+	keepSession                bool
+	initialized                func(sid string)
+	sidMu                      sync.Mutex
+	sid                        string
 	client                     *http.Client
 	mu                         sync.Mutex
 	out                        io.Writer
 	most                       int
 	fix                        func([]byte) []byte
 	header                     func(http.Header)
+	cancelMu                   sync.Mutex
+	cancels                    map[string]context.CancelFunc
+}
+
+func (s *bridge) track(id json.RawMessage, cancel context.CancelFunc) func() {
+	key := string(bytes.TrimSpace(id))
+	if key == "" || key == "null" {
+		return func() {}
+	}
+	s.cancelMu.Lock()
+	if s.cancels == nil {
+		s.cancels = map[string]context.CancelFunc{}
+	}
+	s.cancels[key] = cancel
+	s.cancelMu.Unlock()
+	return func() {
+		s.cancelMu.Lock()
+		delete(s.cancels, key)
+		s.cancelMu.Unlock()
+	}
+}
+
+func (s *bridge) cancelNotification(params json.RawMessage) {
+	var p struct {
+		RequestID json.RawMessage `json:"requestId"`
+	}
+	if json.Unmarshal(params, &p) != nil {
+		return
+	}
+	key := string(bytes.TrimSpace(p.RequestID))
+	if key == "" {
+		return
+	}
+	s.cancelMu.Lock()
+	cancel := s.cancels[key]
+	s.cancelMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// mcpSession is the session the server gave, given is set when it is
+// the first one.
+func (s *bridge) mcpSession(given string) string {
+	s.sidMu.Lock()
+	defer s.sidMu.Unlock()
+	if s.sid == "" {
+		s.sid = strings.TrimSpace(given)
+	}
+	return s.sid
 }
 
 func (s *bridge) write(b []byte) {
@@ -456,14 +538,48 @@ func (s *bridge) fail(id json.RawMessage, msg string) {
 	s.write(b)
 }
 
-func (s *bridge) pass(m message, body []byte) {
-	r, err := http.NewRequest(http.MethodPost, s.base+s.path, bytes.NewReader(body))
+func (s *bridge) readSSE(body io.Reader) {
+	sc := bufio.NewScanner(body)
+	sc.Buffer(make([]byte, 64<<10), max(s.most, 16<<20))
+	var data bytes.Buffer
+	flush := func() {
+		if data.Len() == 0 {
+			return
+		}
+		if b := bytes.TrimSpace(data.Bytes()); len(b) > 0 {
+			s.write(b)
+		}
+		data.Reset()
+	}
+	for sc.Scan() {
+		line := strings.TrimSuffix(sc.Text(), "\r")
+		if line == "" {
+			flush()
+			continue
+		}
+		if v, ok := strings.CutPrefix(line, "data:"); ok {
+			v = strings.TrimPrefix(v, " ")
+			if data.Len() > 0 {
+				data.WriteByte('\n')
+			}
+			data.WriteString(v)
+		}
+	}
+	flush()
+}
+
+func (s *bridge) pass(ctx context.Context, m message, body []byte) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, s.base+s.path, bytes.NewReader(body))
 	if err != nil {
 		s.fail(m.ID, err.Error())
 		return
 	}
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("Accept", "application/json")
+	if s.stream {
+		r.Header.Set("Accept", "application/json, text/event-stream")
+	} else {
+		r.Header.Set("Accept", "application/json")
+	}
 	// A non-loopback MAGPIE_ADDR requires the LAN sharing key, just like an
 	// agent wired to that address. The built-in token is accepted only on
 	// loopback and made every stdio MCP call fail with 401 otherwise. Only
@@ -476,12 +592,29 @@ func (s *bridge) pass(m message, body []byte) {
 	if s.header != nil {
 		s.header(r.Header)
 	}
+	if s.keepSession {
+		if sid := s.mcpSession(""); sid != "" {
+			r.Header.Set("Mcp-Session-Id", sid)
+		}
+	}
 	resp, err := s.client.Do(r)
 	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		s.fail(m.ID, "magpie isn't running, so "+s.title+" can't be reached: start magpie ("+err.Error()+")")
 		return
 	}
 	defer resp.Body.Close()
+	if s.keepSession && m.Method == "initialize" && resp.StatusCode == http.StatusOK {
+		if sid := s.mcpSession(resp.Header.Get("Mcp-Session-Id")); sid != "" && s.initialized != nil {
+			s.initialized(sid)
+		}
+	}
+	if resp.StatusCode == http.StatusOK && s.stream && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
+		s.readSSE(resp.Body)
+		return
+	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 128<<20))
 	if len(m.ID) == 0 || resp.StatusCode == http.StatusAccepted {
 		return

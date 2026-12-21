@@ -1,12 +1,18 @@
+// Run with Node's test runner and Playwright on the module path; see README.md.
+// Korean covers every catalog with the same {placeholders} and tags. The
+// window follows its saved or system language, and Settings offers 한국어.
+// The window and the gateway's key page break Korean between its words,
+// and a long word still fits.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { strings } = require("./strings.cjs");
 const { chromium, webkit } = require("playwright");
-
 const { watchSettingsReads, settingsDrawn } = require("./reader.cjs");
+
 const assets = path.resolve(__dirname, "../assets");
+const keyPage = path.resolve(__dirname, "../../gateway/keypage.html");
 
 test("Korean covers each catalog with the English placeholders and tags", () => {
   const marks = (s) => [...s.matchAll(/\{\w+\}|<\/?\w+[^>]*>/g)].map((m) => m[0]).sort();
@@ -76,17 +82,57 @@ async function open(browser, system, settings, query = "", width = 1000, posted)
   return { page, context };
 }
 
-const navNames = (page) => Promise.all(["agents", "sessions", "library", "providers"].map((view) =>
+const navNames = (page) => Promise.all(["agents", "sessions", "library", "artifacts", "providers"].map((view) =>
   page.locator(`#nav [data-view=${view}]`).textContent()));
 
 const ariaNames = (page) => Promise.all(["#nav", "#sessionTerminalSelect"].map((id) =>
   page.locator(id).getAttribute("aria-label")));
+
+// Korean wraps between words, without sacrificing long paths or a Chinese
+// session title with no spaces in a flex row.
+async function wrapsKorean(page) {
+  const got = await page.evaluate(() => {
+    const box = (text) => {
+      const d = document.createElement("div");
+      d.style.cssText = "position:absolute;left:0;top:0;width:150px";
+      d.textContent = text;
+      document.body.append(d);
+      return d;
+    };
+    const words = box("라우팅 그룹은 각 요청을 알맞은 모델로 보내고, 모델이 실패하면 다음 모델로 보냅니다.");
+    const node = words.firstChild, at = (i) => {
+      const r = document.createRange();
+      r.setStart(node, i);
+      r.setEnd(node, i + 1);
+      return Math.round(r.getBoundingClientRect().top);
+    };
+    const split = [];
+    let lines = 1;
+    for (let i = 1; i < node.length; i++) {
+      if (at(i) === at(i - 1)) continue;
+      if (/\S/.test(node.data[i])) lines++;
+      if (/[가-힣]/.test(node.data[i - 1]) && /[가-힣]/.test(node.data[i])) split.push(node.data.slice(Math.max(0, i - 3), i + 3));
+    }
+    const path = box("~/.claude/settings.json에 추가한 뒤 claude를 시작하세요.");
+    const row = box("");
+    row.style.display = "flex";
+    row.append(Object.assign(document.createElement("span"), { textContent: "帮我把这个项目的所有测试都跑一遍然后修复失败的用例" }));
+    const got = { split, lines, over: path.scrollWidth - path.clientWidth, row: row.scrollWidth - row.clientWidth };
+    for (const d of [words, path, row]) d.remove();
+    return got;
+  });
+  assert.ok(got.lines > 2, `the sentence wraps: ${JSON.stringify(got)}`);
+  assert.deepEqual(got.split, [], "a line broke inside a word");
+  assert.ok(got.over <= 0, `the path runs ${got.over}px past its box`);
+  assert.ok(got.row <= 0, `the Chinese title runs ${got.row}px past its row`);
+}
 
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
   test(`${name}: Korean follows the system, saved preference and URL override`, async (t) => {
     const browser = await engine.launch();
     t.after(() => browser.close());
     for (const [lang, sys, query, want] of [
+      ["ko", "en-US", "", "ko-KR"],
       ["system", "ko-KR", "", "ko-KR"],
       ["system", "ko", "", "ko-KR"],
       ["en", "ko-KR", "", "en"],
@@ -95,7 +141,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     ]) {
       const { page, context } = await open(browser, sys, { lang, theme: "light" }, query);
       assert.equal(await page.locator("html").getAttribute("lang"), want, `${lang} on ${sys} ${query}`);
-      const labels = want === "ko-KR" ? ["에이전트", "세션", "라이브러리", "공급자"] : ["Agents", "Sessions", "Library", "Providers"];
+      const labels = want === "ko-KR" ? ["에이전트", "세션", "라이브러리", "아티팩트", "공급자"] : ["Agents", "Sessions", "Library", "Artifacts", "Providers"];
       assert.deepEqual(await navNames(page), labels);
       await context.close();
     }
@@ -172,5 +218,18 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     await page.waitForFunction(() => document.documentElement.lang === "en");
     assert.deepEqual(posted, ["ko", "en"]);
     assert.deepEqual(await ariaNames(page), ["Main navigation", "Session terminal"]);
+  });
+
+  test(`${name}: the Korean window and key page wrap words without overflowing`, async (t) => {
+    const html = await fs.readFile(keyPage, "utf8");
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const { page } = await open(browser, "ko-KR", { lang: "ko", theme: "light" }, "", 360);
+    await t.test("window", () => wrapsKorean(page));
+    await t.test("key page", async () => {
+      await page.route("http://gw.test:3999/me", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
+      await page.goto("http://gw.test:3999/me");
+      await wrapsKorean(page);
+    });
   });
 }

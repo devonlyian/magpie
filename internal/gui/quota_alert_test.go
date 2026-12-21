@@ -124,6 +124,7 @@ func TestReminderText(t *testing.T) {
 		{"ja", c, "未使用のリセット 2 回分が 明日 14:30 に期限切れになります"},
 		{"de", c, "2 ungenutzte Resets verfallen morgen um 14:30"},
 		{"ko", r, "7일 한도가 55% 남았습니다. 내일 14:30 갱신되기 전에 사용하세요."},
+		{"ko", l, "Kiro re:Invent bonus credits 9679.93 크레딧 남음, 내일 14:30에 만료. 그 전에 사용하세요"},
 		{"ko", c, "남은 초기화 기회 2회가 만료됩니다. 만료 시각: 내일 14:30"},
 	} {
 		title, body := alertText(x.lang, x.a, 0, true, now)

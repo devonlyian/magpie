@@ -114,6 +114,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         if (lang !== "en") assert.doesNotMatch(err, /Wrong password/);
         if (lang === "ko") {
           assert.equal(await page.locator("html").getAttribute("lang"), "ko");
+          assert.equal(await page.title(), TITLE[lang] + " · magpie");
           assert.equal(err, "비밀번호가 올바르지 않습니다.");
         }
         assert.equal(await page.locator("#info").isHidden(), true);

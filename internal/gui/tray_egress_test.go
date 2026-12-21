@@ -24,7 +24,7 @@ func TestTrayEgressTip(t *testing.T) {
 		if !strings.Contains(got, want) || !strings.Contains(got, "CN") {
 			t.Errorf("%s: %q", lang, got)
 		}
-		for _, w := range []string{"ban", "封", "安全", "sicher"} {
+		for _, w := range []string{"ban", "封", "安全", "sicher", "차단", "안전"} {
 			if strings.Contains(got, w) {
 				t.Errorf("%s: the warning says %q: %s", lang, w, got)
 			}

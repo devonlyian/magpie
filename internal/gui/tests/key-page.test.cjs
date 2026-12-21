@@ -73,7 +73,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       if (lang !== "en") assert.doesNotMatch(err, /enabled gateway key/);
       if (lang === "ko") {
         assert.equal(await page.locator("html").getAttribute("lang"), "ko");
+        assert.equal(await page.title(), TITLE[lang] + " · magpie");
         assert.equal(err, "여기서 사용할 수 있는 게이트웨이 키가 아닙니다. 키를 발급한 사람에게 확인하세요.");
+        // /me and /join share this dictionary.
+        const missing = await page.evaluate(() => {
+          const marks = (s) => [...s.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort().join();
+          return Object.keys(STR.en).filter((k) => !STR.ko[k]?.trim() || marks(STR.ko[k]) !== marks(STR.en[k]));
+        });
+        assert.deepEqual(missing, [], "missing Korean text or placeholders");
       }
       assert.equal(await page.locator("#info").isHidden(), true);
       await signIn(page, KEY);
@@ -254,7 +261,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
   });
 
   // the admin finds the page's address under the gateway keys, the one
-  // other machines reach, and copies it
+  // other machines reach, and copies it: on a page opened from another
+  // computer, the address it was opened at (KaCli on Discord)
   for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
     test(`${engine} ${lang}: the gateway keys say where their holders look`, async (t) => {
       const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
@@ -268,7 +276,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.goto("http://magpie.test/?view=gateway");
       const line = page.locator("#gatewayKeys .gw-key-page");
       await line.waitFor();
-      assert.equal(await line.locator("code").textContent(), "http://192.168.1.10:3999/me");
+      assert.equal(await line.locator("code").textContent(), "http://magpie.test/me");
       const text = await line.locator("span").first().textContent();
       if (lang === "en") assert.equal(text, "Key holders see their usage and setup at");
       else assert.notEqual(text, "Key holders see their usage and setup at");
